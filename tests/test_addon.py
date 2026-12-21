@@ -8,9 +8,9 @@
 2. API contract: every WoW API the addon calls, and every event it registers, exists in the
    cached Forever API (tests/fixtures/forever_api/).
 3. Red lines (CLAUDE.md): the addon only talks to raid chat, and only from a click or a typed
-   slash command. Ready check, pull timer and raid icons are click-only too. No timers at all,
-   no whispers, invites, addon messages or keypress piggyback. World markers go through the
-   secure template only.
+   slash command. Ready check and pull timer are click-only too. Raid icons and world markers
+   go through secure buttons only. No macros, no timers, no whispers, invites, addon messages
+   or keypress piggyback.
 4. The TOC loads every .lua file (data.lua first, core.lua last), the media ships, and there's
    no em-dash anywhere we write.
 """
@@ -68,14 +68,13 @@ def function_bodies(code):
     return out
 
 
-def macro_blocks(md):
-    """(macro name, body) per boss section of macros.md."""
+def text_blocks(md):
+    """The fenced raid text of each boss section of macros.md, in boss order."""
     out = []
     for sec in re.split(r"^## ", md.read_text(), flags=re.M)[1:]:
-        name = re.search(r"^Macro name: `([^`]+)`", sec, flags=re.M)
         block = re.search(r"```\n(.*?)\n```", sec, flags=re.S)
-        if name and block:
-            out.append((name.group(1), block.group(1)))
+        if block:
+            out.append(block.group(1))
     return out
 
 
@@ -89,10 +88,10 @@ class LuaTests(unittest.TestCase):
         env = {"ADDON_DIR": str(ADDON), "PATH": "/usr/bin:/bin"}
         with tempfile.TemporaryDirectory() as expect:
             if MACROS_MD.exists():
-                blocks = macro_blocks(MACROS_MD)
-                self.assertEqual(len(blocks), 8, "macros.md has 8 boss macros")
-                for name, body in blocks:
-                    (Path(expect) / f"{name}.txt").write_bytes(body.encode("utf-8"))
+                blocks = text_blocks(MACROS_MD)
+                self.assertEqual(len(blocks), 8, "macros.md has 8 boss texts")
+                for i, body in enumerate(blocks, 1):
+                    (Path(expect) / f"{i}.txt").write_bytes(body.encode("utf-8"))
                 env["EXPECT_DIR"] = expect
             r = subprocess.run([self.luajit, str(REPO / "tests" / "lua" / "run.lua")],
                                env=env, capture_output=True, text=True)
@@ -133,18 +132,11 @@ class ApiContract(unittest.TestCase):
                          "PLAYER_REGEN_ENABLED"} <= events)
         self.assertEqual(sorted(e for e in events if e not in self.events), [])
 
-    def test_macro_limits_come_from_constants(self):
-        # Forever has no MAX_ACCOUNT_MACROS global; Blizzard_MacroUI reads Constants.MacroConsts.
-        enum = (CACHE / "LuaEnum.lua.txt").read_text()
-        self.assertRegex(enum, r"MacroConsts = \{[^}]*MAX_ACCOUNT_MACROS = 120")
-        for name, code in self.code.items():
-            self.assertNotRegex(code, r"(?<!\.)\bMAX_ACCOUNT_MACROS\b", f"{name} uses a bare MAX_ACCOUNT_MACROS")
-
     def test_names_this_design_depends_on(self):
         for n in ("C_ChatInfo.SendChatMessage", "C_PartyInfo.DoReadyCheck", "C_PartyInfo.DoCountdown",
                   "SetRaidTarget", "RegisterStateDriver", "UnregisterStateDriver", "GetInstanceInfo",
                   "EJ_GetInstanceByIndex", "EJ_GetEncounterInfoByIndex", "EJ_GetCreatureInfo",
-                  "EJ_SelectTier", "EJ_GetCurrentTier", "CreateMacro", "EditMacro", "GetMacroIndexByName"):
+                  "EJ_SelectTier", "EJ_GetCurrentTier"):
             self.assertIn(n, self.api, n)
 
 
@@ -154,7 +146,8 @@ class RedLines(unittest.TestCase):
               "InteractUnit", "SendMail", "C_Mail", "WHISPER", "C_Timer", "OnUpdate",
               "PlaceRaidMarker", "ClearRaidMarker", "SetRaidTarget(", "RemoveRaidTargets",
               "ChatEdit_SendText", "hooksecurefunc",
-              "DeleteMacro", "PickupMacro"]
+              "DeleteMacro", "PickupMacro", "CreateMacro", "EditMacro", "GetMacroIndexByName",
+              "GetNumMacros", "MAX_ACCOUNT_MACROS"]
 
     def test_banned_names(self):
         for f in our_lua():

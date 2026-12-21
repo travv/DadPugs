@@ -1,5 +1,6 @@
 -- DadPugs: raid data. One entry per raid, bosses in kill order.
--- Each boss's default text is a macro: one /rw title line, then /ra lines, 255 bytes max.
+-- Each boss's default text: one /rw title line, then /ra lines, 255 bytes max (Travis's
+-- rule: short enough for a pug to read at a glance).
 -- Raiders don't need the addon; everything they see is plain raid chat.
 local _, DP = ...
 local M = {}
@@ -13,15 +14,13 @@ M.ICON = { star = 1, circle = 2, diamond = 3, triangle = 4, moon = 5, square = 6
 -- Forever client: world = WORLD_RAID_MARKER_ORDER[9 - icon].
 M.WORLD = { square = 1, triangle = 2, diamond = 3, cross = 4, star = 5, circle = 6, moon = 7, skull = 8 }
 
-M.MACRO_ICON = 134400 -- INV_Misc_QuestionMark: Blizzard_MacroUI passes a fileID
-
 M.RAIDS = {
   {
     name = "The Barrow Deeps",
     short = "BD",
     bosses = {
       {
-        key = "chillhowl", name = "Chillhowl", macroName = "BD-1-Chillhowl", icon = "chillhowl",
+        key = "chillhowl", name = "Chillhowl", icon = "chillhowl",
         unitNames = { "Chillhowl" },
         text = [[
 /rw {skull} CHILLHOWL - READ RAID CHAT {skull}
@@ -32,7 +31,7 @@ M.RAIDS = {
         notes = "Bitter Cold never falls off, so the swap just keeps the two tanks even. Tanks drag him to the room's edge after every Furious Smash so the puddles stay out of the middle.",
       },
       {
-        key = "tangleclaw", name = "Elder Tangleclaw", macroName = "BD-2-Tangleclaw", icon = "tangleclaw",
+        key = "tangleclaw", name = "Elder Tangleclaw", icon = "tangleclaw",
         unitNames = { "Elder Tangleclaw" },
         text = [[
 /rw {skull} ELDER TANGLECLAW - READ RAID CHAT {skull}
@@ -42,7 +41,7 @@ M.RAIDS = {
         notes = "Single tank, so there's no swap line. The tank picks up the Raging Rumblers from the Earth totem.",
       },
       {
-        key = "khalith", name = "Khalith the Dreadspinner", macroName = "BD-3-Khalith", icon = "khalith",
+        key = "khalith", name = "Khalith the Dreadspinner", icon = "khalith",
         unitNames = { "Khalith the Dreadspinner", "Broodweaver Arrax" },
         text = [[
 /rw {skull} KHALITH + ARRAX - READ RAID CHAT {skull}
@@ -52,7 +51,7 @@ M.RAIDS = {
         notes = "One tank, on Arrax. Before the pull, assign a warrior to keep Hamstring on Khalith. Killing one boss enrages the other, so balance damage.",
       },
       {
-        key = "wellofsorrow", name = "Well of Sorrow", macroName = "BD-4-WellSorrow", icon = "wellofsorrow",
+        key = "wellofsorrow", name = "Well of Sorrow", icon = "wellofsorrow",
         unitNames = { "Well of Sorrow" },
         text = [[
 /rw {skull} WELL OF SORROW - READ RAID CHAT {skull}
@@ -63,7 +62,7 @@ M.RAIDS = {
         notes = "Power Overwhelming lands about 10s in, then on 3 players about every 30s, stacking every 3s. A warrior kites the Corrupted Tears apart so their pools land spread out; one player can eat several pools by accident. Guides disagree on a 4 or 5 minute enrage.",
       },
       {
-        key = "amethrax", name = "Amethrax", macroName = "BD-5-Amethrax", icon = "amethrax",
+        key = "amethrax", name = "Amethrax", icon = "amethrax",
         unitNames = { "Amethrax" },
         text = [[
 /rw {skull} AMETHRAX - READ RAID CHAT {skull}
@@ -73,24 +72,28 @@ M.RAIDS = {
         notes = "Tank A takes Breakers 1 and 3, Tank B takes 2. Breaker wipes threat, so the taunt has to be instant. Tank with your back to the wall.",
       },
       {
-        key = "dellynar", name = "Del'lynar Songwood", macroName = "BD-6-Del'lynar", icon = "dellynar",
+        key = "dellynar", name = "Del'lynar Songwood", icon = "dellynar",
         unitNames = { "Del'lynar Songwood" },
         markers = {
+          { kind = "world", mark = "circle", label = "Boss spawn",
+            where = "On the boss's spawn point, the center. The raid comes back here when the images follow it to the door." },
+          { kind = "world", mark = "square", label = "Door",
+            where = "Toward the door: the raid runs here when the images first teleport." },
           { kind = "world", mark = "triangle", label = "Group 1",
-            where = "Middle of one side wall. Group 1 (Tank A) stands here to soak its orbs." },
+            where = "20 yards to one side of the boss. Group 1 stands here; Tank A backs into it for the orb." },
           { kind = "world", mark = "diamond", label = "Group 2",
-            where = "Middle of the opposite wall. Group 2 (Tank B) stands here to soak its orbs." },
+            where = "20 yards to the other side. Group 2 stands here; Tank B backs into it for the orb." },
         },
         text = [[
 /rw {skull} DEL'LYNAR SONGWOOD - READ RAID CHAT {skull}
 /ra {square} TANK SWAP: after Arcane Orb
-/ra G1 {triangle} G2 {diamond}: soak your tank's orb
-/ra Boss to wall: run OPPOSITE. Images teleport: ALL back to DOOR in groups
+/ra G1 {triangle} G2 {diamond}: your tank backs in, soak the orb
+/ra Images teleport: go to DOOR. Again: back to CENTER {circle}
 /ra Tempest on you: 5yd out]],
-        notes = "Group 1 = Tank A, a healer and 3 DPS at triangle. Group 2 = Tank B, a healer and 3 DPS at diamond. The tanks alternate, so the groups alternate orb soaks. When the images teleport, everyone goes back to the door with their group.",
+        notes = "Group 1 = Tank A, a healer and 3 DPS at triangle. Group 2 = Tank B, a healer and 3 DPS at diamond, each 20 yards to a side of the boss. The targeted tank backs up through their own group so the group soaks the orb; tanks don't run to the walls. The tanks alternate, so the groups alternate soaks. When the images first teleport, everyone runs to the door (square). They teleport to the raid again, so everyone goes back to the center (circle).",
       },
       {
-        key = "ravus", name = "Ravus and Darlissa", macroName = "BD-7-Ravus", icon = "ravus",
+        key = "ravus", name = "Ravus and Darlissa", icon = "ravus",
         unitNames = { "Ravus", "Darlissa" },
         markers = {
           { kind = "world", mark = "triangle", label = "Ravus end",
@@ -98,19 +101,19 @@ M.RAIDS = {
           { kind = "world", mark = "diamond", label = "Darlissa end",
             where = "The opposite end, behind Darlissa: her tank holds her here, Baiter 2 stands behind." },
           { kind = "icon", mark = "triangle", label = "Baiter 1",
-            where = "Target the melee baiting Ravus (stands at the triangle marker), then click." },
+            where = "Target the DPS baiting Ravus (melee or ranged, never a tank or healer), then click." },
           { kind = "icon", mark = "diamond", label = "Baiter 2",
-            where = "Target the melee baiting Darlissa (stands at the diamond marker), then click." },
+            where = "Target the DPS baiting Darlissa (melee or ranged, never a tank or healer), then click." },
         },
         text = [[
 /rw {skull} RAVUS + DARLISSA - READ RAID CHAT {skull}
 /ra Bosses at opposite ends, NEVER together. Ranged/heals center.
 /ra Pink orb: drop it at the wall, keep middle clear.
 /ra {triangle}{diamond} bait charm. Charmed? CC + dmg to 50%, NO DOTS.]],
-        notes = "Charm-bait fight. Put the triangle and diamond world markers at each end, then target each baiting melee DPS and give them the matching icon: triangle behind Ravus, diamond behind Darlissa. Each boss keeps its own tank, so there's no swap.",
+        notes = "Charm-bait fight. Put the triangle and diamond world markers at each end, then target each baiting DPS (melee or ranged, never a tank or healer) and give them the matching icon: triangle behind Ravus, diamond behind Darlissa. Each boss keeps its own tank, so there's no swap.",
       },
       {
-        key = "sonya", name = "Sonya Darkhallow", macroName = "BD-8-Sonya", icon = "sonya",
+        key = "sonya", name = "Sonya Darkhallow", icon = "sonya",
         unitNames = { "Sonya Darkhallow" },
         markers = {
           { kind = "world", mark = "triangle", label = "75% stack",

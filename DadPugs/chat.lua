@@ -7,7 +7,7 @@ local _, DP = ...
 local M = {}
 DP.chat = M
 
--- Split macro text into { chatType, message } pairs.
+-- Split a boss's raid text into { chatType, message } pairs.
 function M.lines(text)
   local out = {}
   for line in ((text or "") .. "\n"):gmatch("(.-)\n") do
@@ -34,13 +34,13 @@ M.send = send
 -- Returns a status string: "posted", "posted-ra" (no assist, title went to /ra),
 -- "preview" (not in a raid), "combat" or "invalid".
 function M.post(boss)
-  local text = DP.macros.textFor(boss)
-  if not DP.macros.validate(text) then
+  local text = DP.text.textFor(boss)
+  if not DP.text.validate(text) then
     DP.say("this text doesn't pass the checks. Fix it in the editor first.")
     return "invalid"
   end
   if InCombatLockdown() then
-    DP.say("posting is off in combat. Press the " .. boss.macroName .. " macro instead.")
+    DP.say("posting is off in combat. Post before the pull.")
     return "combat"
   end
   local lines = M.lines(text)

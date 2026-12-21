@@ -1,10 +1,14 @@
 -- DadPugs: the raid leader's window, plus the marker strip under it.
--- Flat dark style: solid Dracula panels, 1px borders, one purple accent, Geist type.
+-- Dark mode per the Dracula spec (draculatheme.com/spec): Background Dark body, Background
+-- Darker chrome and inputs, Floating (#343746) controls, Selection for the selected row,
+-- Current Line for subtle borders and hover, functional colors for borders and indicators
+-- only, classic accents for text. Every text/background pair is in TEXT_PAIRS and the
+-- tests hold each to the spec's 4.5:1 contrast minimum.
 --
 -- The marker buttons are secure (SecureActionButtonTemplate, types "worldmarker" and
--- "raidtarget"), so they live on their own strip parented to UIParent, NOT inside the main window.
--- That keeps the main window an ordinary frame you can close in combat. A state driver
--- hides the strip in combat; it's re-laid out only out of combat.
+-- "raidtarget"), so they live on their own strip parented to UIParent, NOT inside the main
+-- window. That keeps the main window an ordinary frame you can close in combat. A state
+-- driver hides the strip in combat; it's re-laid out (and re-scaled) only out of combat.
 local _, DP = ...
 local M = {}
 DP.ui = M
@@ -16,22 +20,42 @@ local FONT_MONO = MEDIA .. "GeistMono-Regular.ttf"
 local BOSS_ICONS = MEDIA .. "bosses\\"
 local RAID_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
 
--- Dracula (github.com/dracula/dracula-theme, MIT), plus two darker panel shades.
-local function hex(h) return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 } end
+-- Dracula Classic, exact spec values (github.com/dracula/dracula-theme, MIT).
+local function hex(h) return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255, h = h } end
 local C = {
-  bg = hex("282a36"), panel = hex("21222c"), line = hex("44475a"), dim = hex("343746"),
-  fg = hex("f8f8f2"), comment = hex("6272a4"), muted = hex("a4a9c4"),
-  cyan = hex("8be9fd"), green = hex("50fa7b"), orange = hex("ffb86c"), pink = hex("ff79c6"),
-  purple = hex("bd93f9"), red = hex("ff5555"), yellow = hex("f1fa8c"),
+  -- backgrounds
+  bg = hex("282A36"), dark = hex("21222C"), darker = hex("191A21"),
+  floating = hex("343746"), lighter = hex("424450"), selection = hex("44475A"),
+  currentLine = hex("6272A4"),
+  -- text and accents
+  fg = hex("F8F8F2"), comment = hex("6272A4"),
+  cyan = hex("8BE9FD"), green = hex("50FA7B"), orange = hex("FFB86C"), pink = hex("FF79C6"),
+  purple = hex("BD93F9"), red = hex("FF5555"), yellow = hex("F1FA8C"),
+  -- functional (UI only: borders and indicators)
+  fRed = hex("DE5735"), fOrange = hex("A39514"), fGreen = hex("089108"), fCyan = hex("0081D6"), fPurple = hex("815CD6"),
 }
 M.C = C
+local MUTED = 0.65   -- secondary text = Foreground at 65% (Comment fails 4.5:1 on every background)
+local SUBTLE = 0.5   -- subtle borders = Current Line at 50%
+local HOVER = 0.18   -- hover = Current Line as a translucent overlay, as the spec describes
+M.MUTED = MUTED
 
-local W, H = 640, 446
+-- Every text color on every surface it's drawn on: { text, alpha, background }.
+M.TEXT_PAIRS = {
+  { "fg", 1, "dark" }, { "fg", 1, "darker" }, { "fg", 1, "floating" }, { "fg", 1, "lighter" }, { "fg", 1, "selection" },
+  { "fg", MUTED, "dark" }, { "fg", MUTED, "darker" }, { "fg", MUTED, "floating" }, { "fg", MUTED, "selection" },
+  { "purple", 1, "darker" }, { "darker", 1, "purple" },
+  { "green", 1, "dark" }, { "green", 1, "darker" }, { "green", 1, "floating" }, { "green", 1, "selection" },
+  { "orange", 1, "dark" }, { "orange", 1, "floating" }, { "red", 1, "dark" }, { "cyan", 1, "floating" },
+}
+
+local W, H = 640, 410
 local HEADER, FOOTER, LEFT = 32, 38, 200
 local PAD = 12
 local RIGHT_W = W - LEFT - PAD * 2
 local ROW_H = 40
 local MAX_ROWS = 10
+local SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.6, 1.6, 0.1
 
 local f, strip           -- main window, marker strip
 local rows = {}
@@ -48,27 +72,43 @@ local function tex(parent, color, layer, a)
   return t
 end
 
-local function border(frame, color)
-  local c = color or C.line
-  local top = tex(frame, c, "BORDER") top:SetPoint("TOPLEFT") top:SetPoint("TOPRIGHT") top:SetHeight(1)
-  local bot = tex(frame, c, "BORDER") bot:SetPoint("BOTTOMLEFT") bot:SetPoint("BOTTOMRIGHT") bot:SetHeight(1)
-  local l = tex(frame, c, "BORDER") l:SetPoint("TOPLEFT") l:SetPoint("BOTTOMLEFT") l:SetWidth(1)
-  local r = tex(frame, c, "BORDER") r:SetPoint("TOPRIGHT") r:SetPoint("BOTTOMRIGHT") r:SetWidth(1)
+-- 1px outline; returns its edges so the color can change (focus, error).
+local function outline(frame, color, a)
+  local c, al = color or C.currentLine, a or SUBTLE
+  local e = {}
+  e[1] = tex(frame, c, "BORDER", al) e[1]:SetPoint("TOPLEFT") e[1]:SetPoint("TOPRIGHT") e[1]:SetHeight(1)
+  e[2] = tex(frame, c, "BORDER", al) e[2]:SetPoint("BOTTOMLEFT") e[2]:SetPoint("BOTTOMRIGHT") e[2]:SetHeight(1)
+  e[3] = tex(frame, c, "BORDER", al) e[3]:SetPoint("TOPLEFT") e[3]:SetPoint("BOTTOMLEFT") e[3]:SetWidth(1)
+  e[4] = tex(frame, c, "BORDER", al) e[4]:SetPoint("TOPRIGHT") e[4]:SetPoint("BOTTOMRIGHT") e[4]:SetWidth(1)
+  frame.edges = e
+  return e
 end
 
-local function text(parent, font, size, color, layer)
+local function setOutline(frame, color, a)
+  for _, t in ipairs(frame.edges) do t:SetColorTexture(color[1], color[2], color[3], a or 1) end
+  frame.outlineColor = color
+end
+
+local function divider(frame, side)
+  local t = tex(frame, C.currentLine, "BORDER", SUBTLE)
+  if side == "bottom" then t:SetPoint("BOTTOMLEFT") t:SetPoint("BOTTOMRIGHT") t:SetHeight(1)
+  elseif side == "top" then t:SetPoint("TOPLEFT") t:SetPoint("TOPRIGHT") t:SetHeight(1)
+  else t:SetPoint("TOPRIGHT") t:SetPoint("BOTTOMRIGHT") t:SetWidth(1) end
+end
+
+local function text(parent, font, size, color, alpha, layer)
   local fs = parent:CreateFontString(nil, layer or "OVERLAY")
   fs:SetFont(font, size, "")
-  fs:SetTextColor(color[1], color[2], color[3], 1)
+  fs:SetTextColor(color[1], color[2], color[3], alpha or 1)
   fs:SetJustifyH("LEFT")
   return fs
 end
 
-local function setColor(fs, color) fs:SetTextColor(color[1], color[2], color[3], 1) end
+local function setColor(fs, color, alpha) fs:SetTextColor(color[1], color[2], color[3], alpha or 1) end
 
 local function tip(frame, title, body)
   frame:SetScript("OnEnter", function(self)
-    if type(self.hover) == "table" then self.hover:Show() end
+    if type(self.hover) == "table" and self:IsEnabled() then self.hover:Show() end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(title, 1, 1, 1)
     local b = type(body) == "function" and body() or body
@@ -81,57 +121,92 @@ local function tip(frame, title, body)
   end)
 end
 
--- A flat button. accent = background color when enabled (nil = neutral panel).
-local function button(parent, label, w, h, accent, title, body)
+-- Buttons. "primary" = the one filled button (Post: Purple fill, Background Darker text).
+-- Others sit on the Floating surface with Foreground text; a role adds a functional
+-- border and a matching classic-accent label (ready check = info/cyan, pull = orange).
+local ROLES = {
+  neutral = { border = C.currentLine, borderA = SUBTLE, label = C.fg },
+  info = { border = C.fCyan, borderA = 1, label = C.cyan },
+  warn = { border = C.fOrange, borderA = 1, label = C.orange },
+}
+
+local function button(parent, label, w, h, role, title, body)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(w, h)
-  b.bg = tex(b, accent or C.dim, "BACKGROUND")
+  b.role = role or "neutral"
+  b.bg = tex(b, b.role == "primary" and C.purple or C.floating, "BACKGROUND")
   b.bg:SetAllPoints()
-  b.hover = tex(b, C.fg, "ARTWORK", 0.08)
+  outline(b, b.role == "primary" and C.purple or ROLES[b.role].border, b.role == "primary" and 1 or ROLES[b.role].borderA)
+  b.hover = tex(b, C.currentLine, "ARTWORK", HOVER)
   b.hover:SetAllPoints()
   b.hover:Hide()
-  b.label = text(b, FONT_BOLD, 11, accent and C.bg or C.fg)
+  b.label = text(b, FONT_BOLD, 11, b.role == "primary" and C.darker or ROLES[b.role].label)
   b.label:SetPoint("CENTER")
   b.label:SetJustifyH("CENTER")
   b.label:SetText(label)
-  b.accent = accent or false
   tip(b, title, body)
   return b
 end
 
+-- Disabled = Comment (the spec's "disabled") on the Floating surface, subtle border.
 local function setEnabled(b, on)
   b:SetEnabled(on)
   if on then
-    local c = b.accent or C.dim
-    b.bg:SetColorTexture(c[1], c[2], c[3], 1)
-    setColor(b.label, b.accent and C.bg or C.fg)
+    if b.role == "primary" then
+      b.bg:SetColorTexture(C.purple[1], C.purple[2], C.purple[3], 1)
+      setOutline(b, C.purple, 1)
+      setColor(b.label, C.darker)
+    else
+      b.bg:SetColorTexture(C.floating[1], C.floating[2], C.floating[3], 1)
+      setOutline(b, ROLES[b.role].border, ROLES[b.role].borderA)
+      setColor(b.label, ROLES[b.role].label)
+    end
   else
-    b.bg:SetColorTexture(C.dim[1], C.dim[2], C.dim[3], 1)
+    b.bg:SetColorTexture(C.floating[1], C.floating[2], C.floating[3], 1)
+    setOutline(b, C.currentLine, SUBTLE)
     setColor(b.label, C.comment)
+    b.hover:Hide()
   end
 end
 
--- A bordered multi-line edit box.
+-- A recessed multi-line edit box (Background Darker), focus ring in Functional Purple.
 local function editor(parent, w, h, font, size, onChange)
   local box = CreateFrame("Frame", nil, parent)
   box:SetSize(w, h)
-  local bg = tex(box, C.panel) bg:SetAllPoints()
-  border(box)
+  local bg = tex(box, C.darker) bg:SetAllPoints()
+  outline(box)
   local e = CreateFrame("EditBox", nil, box)
   e:SetMultiLine(true)
   e:SetAutoFocus(false)
   e:SetFont(font, size, "")
   e:SetTextColor(C.fg[1], C.fg[2], C.fg[3], 1)
-  e:SetPoint("TOPLEFT", 6, -6)
-  e:SetPoint("BOTTOMRIGHT", -6, 6)
-  e:SetWidth(w - 12)
+  e:SetPoint("TOPLEFT", 7, -7)
+  e:SetPoint("BOTTOMRIGHT", -7, 7)
+  e:SetWidth(w - 14)
   e:SetMaxBytes(0)
   e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   e:SetScript("OnTextChanged", function(self, userInput) if userInput then onChange(self:GetText()) end end)
+  e:SetScript("OnEditFocusGained", function() box.focused = true M.refreshOutlines() end)
+  e:SetScript("OnEditFocusLost", function() box.focused = false M.refreshOutlines() end)
+  box.focused = false
+  box.invalid = false
   box:EnableMouse(true)
   box:SetScript("OnMouseDown", function() e:SetFocus() end)
   box.edit = e
   return box
+end
+
+-- Error ring beats focus ring beats subtle border.
+local function boxOutline(box)
+  if box.invalid then setOutline(box, C.fRed, 1)
+  elseif box.focused then setOutline(box, C.fPurple, 1)
+  else setOutline(box, C.currentLine, SUBTLE) end
+end
+
+function M.refreshOutlines()
+  if not f then return end
+  boxOutline(f.edit)
+  boxOutline(f.notes)
 end
 
 -- ---------------------------------------------------------------- boss icons
@@ -190,8 +265,8 @@ end
 local function raid() return DP.state.raid end
 local function boss() return DP.state.boss end
 
-local function editorText(b) return drafts[b.key] or DP.macros.textFor(b) end
-local function isDirty(b) return drafts[b.key] ~= nil and drafts[b.key] ~= DP.macros.textFor(b) end
+local function editorText(b) return drafts[b.key] or DP.text.textFor(b) end
+local function isDirty(b) return drafts[b.key] ~= nil and drafts[b.key] ~= DP.text.textFor(b) end
 
 function M.isEditing()
   local b = boss()
@@ -199,13 +274,38 @@ function M.isEditing()
   return isDirty(b) or (f.edit.edit:HasFocus() == true)
 end
 
+-- ---------------------------------------------------------------- scale
+
+local function clampScale(s)
+  s = math.floor(s * 10 + 0.5) / 10
+  if s < SCALE_MIN then s = SCALE_MIN elseif s > SCALE_MAX then s = SCALE_MAX end
+  return s
+end
+
+-- Resize around the window's center so it doesn't jump. The strip follows out of combat.
+function M.setScale(s)
+  if not f then return end
+  s = clampScale(s)
+  local old = f:GetScale() or 1
+  local cx, cy = f:GetCenter()
+  f:SetScale(s)
+  if cx and cy then
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * old / s, cy * old / s)
+    local p, _, rp, x, y = f:GetPoint()
+    DP.db.pos = { p, rp, x, y }
+  end
+  DP.db.scale = s
+  M.refresh()
+end
+
 -- ---------------------------------------------------------------- build
 
 local function buildHeader()
   local hd = CreateFrame("Frame", nil, f)
   hd:SetPoint("TOPLEFT") hd:SetPoint("TOPRIGHT") hd:SetHeight(HEADER)
-  local bg = tex(hd, C.panel) bg:SetAllPoints()
-  local line = tex(hd, C.line, "BORDER") line:SetPoint("BOTTOMLEFT") line:SetPoint("BOTTOMRIGHT") line:SetHeight(1)
+  local bg = tex(hd, C.darker) bg:SetAllPoints()
+  divider(hd, "bottom")
   hd:EnableMouse(true)
   hd:RegisterForDrag("LeftButton")
   hd:SetScript("OnDragStart", function()
@@ -222,24 +322,38 @@ local function buildHeader()
   f.title = text(hd, FONT_BOLD, 14, C.purple)
   f.title:SetPoint("LEFT", PAD, 0)
   f.title:SetText("DadPugs")
-  f.raidName = text(hd, FONT, 12, C.muted)
+  f.raidName = text(hd, FONT, 12, C.fg, MUTED)
   f.raidName:SetPoint("LEFT", f.title, "RIGHT", 10, 0)
 
-  f.close = button(hd, "X", 24, 20, nil, "Close", "Esc also closes it. /dadpugs opens it again.")
+  f.close = button(hd, "X", 24, 20, nil, "Close", "Esc also closes it. /dp opens it again.")
   f.close:SetPoint("RIGHT", -6, 0)
   f.close:SetScript("OnClick", function() M.hide() end)
 
   f.chip = CreateFrame("Frame", nil, hd)
-  f.chip:SetSize(84, 18)
+  f.chip:SetSize(92, 20)
   f.chip:SetPoint("RIGHT", f.close, "LEFT", -8, 0)
-  f.chip.bg = tex(f.chip, C.dim) f.chip.bg:SetAllPoints()
-  f.chip.label = text(f.chip, FONT_BOLD, 10, C.bg)
+  f.chip.bg = tex(f.chip, C.floating) f.chip.bg:SetAllPoints()
+  outline(f.chip)
+  f.chip.label = text(f.chip, FONT_BOLD, 10, C.fg)
   f.chip.label:SetPoint("CENTER")
   f.chip.label:SetJustifyH("CENTER")
   f.chip:EnableMouse(true)
-  tip(f.chip, "Your raid role", function()
-    return "Raid warnings, ready checks and pull timers need lead or assist. Without it, Post sends the title as plain raid chat."
+  tip(f.chip, "Your raid role", "Raid warnings, ready checks, pull timers and markers need lead or assist. Without it, Post sends the title as plain raid chat.")
+
+  local function pct() return math.floor((DP.db.scale or 1) * 100 + 0.5) .. "%" end
+  f.bigger = button(hd, "+", 22, 20, nil, "Bigger window", function()
+    return "Window size " .. pct() .. ". Each click adds 10% (up to 160%). This is on top of the game's UI scale. /dp scale 1.2 sets it exactly."
   end)
+  f.bigger:SetPoint("RIGHT", f.chip, "LEFT", -10, 0)
+  f.bigger:SetScript("OnClick", function() M.setScale((DP.db.scale or 1) + SCALE_STEP) end)
+  f.smaller = button(hd, "-", 22, 20, nil, "Smaller window", function()
+    return "Window size " .. pct() .. ". Each click takes off 10% (down to 60%). /dp scale 0.8 sets it exactly."
+  end)
+  f.smaller:SetPoint("RIGHT", f.bigger, "LEFT", -4, 0)
+  f.smaller:SetScript("OnClick", function() M.setScale((DP.db.scale or 1) - SCALE_STEP) end)
+  f.scaleLabel = text(hd, FONT_MONO, 10, C.fg, MUTED)
+  f.scaleLabel:SetPoint("RIGHT", f.smaller, "LEFT", -6, 0)
+  f.scaleLabel:SetJustifyH("RIGHT")
 end
 
 local function buildList()
@@ -247,19 +361,19 @@ local function buildList()
   col:SetPoint("TOPLEFT", 0, -HEADER)
   col:SetPoint("BOTTOMLEFT", 0, FOOTER)
   col:SetWidth(LEFT)
-  local bg = tex(col, C.panel) bg:SetAllPoints()
-  local line = tex(col, C.line, "BORDER") line:SetPoint("TOPRIGHT") line:SetPoint("BOTTOMRIGHT") line:SetWidth(1)
+  local bg = tex(col, C.darker) bg:SetAllPoints()
+  divider(col, "right")
   for i = 1, MAX_ROWS do
     local r = CreateFrame("Button", nil, col)
     r:SetSize(LEFT - 1, ROW_H)
     r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-    r.sel = tex(r, C.dim) r.sel:SetAllPoints() r.sel:Hide()
+    r.sel = tex(r, C.selection) r.sel:SetAllPoints() r.sel:Hide()
     r.bar = tex(r, C.purple, "ARTWORK") r.bar:SetPoint("TOPLEFT") r.bar:SetPoint("BOTTOMLEFT") r.bar:SetWidth(3) r.bar:Hide()
-    r.hover = tex(r, C.fg, "ARTWORK", 0.05) r.hover:SetAllPoints() r.hover:Hide()
+    r.hover = tex(r, C.currentLine, "ARTWORK", HOVER) r.hover:SetAllPoints() r.hover:Hide()
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(30, 30)
     r.icon:SetPoint("LEFT", 10, 0)
-    r.num = text(r, FONT_MONO, 10, C.comment)
+    r.num = text(r, FONT_MONO, 10, C.fg, MUTED)
     r.num:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1)
     r.name = text(r, FONT_BOLD, 11, C.fg)
     r.name:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 1)
@@ -286,16 +400,14 @@ local function buildPane()
   f.bossIcon:SetPoint("TOPLEFT", x, -(HEADER + PAD))
   f.bossName = text(f, FONT_BOLD, 15, C.fg)
   f.bossName:SetPoint("TOPLEFT", f.bossIcon, "TOPRIGHT", 10, -2)
-  f.macroName = text(f, FONT_MONO, 10, C.comment)
-  f.macroName:SetPoint("BOTTOMLEFT", f.bossIcon, "BOTTOMRIGHT", 10, 2)
-  f.macroState = text(f, FONT, 10, C.comment)
-  f.macroState:SetPoint("LEFT", f.macroName, "RIGHT", 8, 0)
+  f.bossSub = text(f, FONT, 10, C.fg, MUTED)
+  f.bossSub:SetPoint("BOTTOMLEFT", f.bossIcon, "BOTTOMRIGHT", 10, 2)
 
   local top = HEADER + PAD + 40 + 12
-  f.textLabel = text(f, FONT_BOLD, 9, C.comment)
+  f.textLabel = text(f, FONT_BOLD, 9, C.fg, MUTED)
   f.textLabel:SetPoint("TOPLEFT", x, -top)
   f.textLabel:SetText("RAID TEXT  (what pugs see)")
-  f.counter = text(f, FONT_MONO, 10, C.comment)
+  f.counter = text(f, FONT_MONO, 10, C.fg, MUTED)
   f.counter:SetPoint("TOPRIGHT", -PAD, -top)
   f.counter:SetJustifyH("RIGHT")
 
@@ -306,14 +418,14 @@ local function buildPane()
   end)
   f.edit:SetPoint("TOPLEFT", x, -(top + 14))
 
-  f.status = text(f, FONT, 10, C.comment)
+  f.status = text(f, FONT, 10, C.fg, MUTED)
   f.status:SetPoint("TOPLEFT", f.edit, "BOTTOMLEFT", 0, -5)
   f.status:SetWidth(RIGHT_W)
   f.status:SetWordWrap(true)
 
   local by = top + 14 + 100 + 24
-  f.post = button(f, "Post", 86, 24, C.purple, "Post to raid",
-    "Sends this boss's saved text to raid chat: the title as a raid warning, the rest as /ra. Save any edit first. Off in combat; press the boss macro then.")
+  f.post = button(f, "Post", 96, 24, "primary", "Post to raid",
+    "Sends this boss's saved text to raid chat: the title as a raid warning, the rest as /ra. Save any edit first. Off in combat, so post before the pull.")
   f.post:SetPoint("TOPLEFT", x, -by)
   f.post:SetScript("OnClick", function()
     M.pulsePost(false)
@@ -329,13 +441,13 @@ local function buildPane()
   a:SetFromAlpha(0) a:SetToAlpha(1) a:SetDuration(0.6)
   f.glowAnim = ag
 
-  f.save = button(f, "Save", 70, 24, nil, "Save the edit",
-    "Saves this text for this boss and updates its macro if it's installed. It has to pass the checks first.")
+  f.save = button(f, "Save", 72, 24, nil, "Save the edit",
+    "Saves this text for this boss. It has to pass the checks first.")
   f.save:SetPoint("LEFT", f.post, "RIGHT", 6, 0)
   f.save:SetScript("OnClick", function()
     local b = boss()
     if not b then return end
-    local ok, problems = DP.macros.save(b, f.edit.edit:GetText())
+    local ok, problems = DP.text.save(b, f.edit.edit:GetText())
     if ok then
       drafts[b.key] = nil
       f.edit.edit:ClearFocus()
@@ -345,58 +457,45 @@ local function buildPane()
     M.refresh()
   end)
 
-  f.reset = button(f, "Reset to default", 118, 24, nil, "Reset to default",
-    "Throws away your edit for this boss and goes back to the built-in text. Updates its macro if it's installed.")
+  f.reset = button(f, "Reset to default", 124, 24, nil, "Reset to default",
+    "Throws away your edit for this boss and goes back to the built-in text.")
   f.reset:SetPoint("LEFT", f.save, "RIGHT", 6, 0)
   f.reset:SetScript("OnClick", function()
     local b = boss()
     if not b then return end
     drafts[b.key] = nil
-    DP.macros.reset(b)
+    DP.text.reset(b)
     f.edit.edit:ClearFocus()
     M.refresh()
   end)
 
-  f.install = button(f, "Install macros", 112, 24, nil, "Install all boss macros",
-    "Creates or updates one account-wide macro per boss (BD-1-Chillhowl and so on) with the saved text. Drag them from /macro to your bars. Running it again never makes duplicates.")
-  f.install:SetPoint("TOPRIGHT", -PAD, -by)
-  f.install:SetScript("OnClick", function()
-    local c, u, s = DP.macros.installAll(raid())
-    if c then
-      DP.say(string.format("%d created, %d updated, %d skipped (no free account macro slots). Open /macro to drag them to your bars.", c, u, s))
-    else
-      DP.say(u .. ".")
-    end
-    M.refresh()
-  end)
-
   local ny = by + 24 + 14
-  f.notesLabel = text(f, FONT_BOLD, 9, C.comment)
+  f.notesLabel = text(f, FONT_BOLD, 9, C.fg, MUTED)
   f.notesLabel:SetPoint("TOPLEFT", x, -ny)
   f.notesLabel:SetText("LEADER NOTES  (only you see these)")
-  f.notes = editor(f, RIGHT_W, 70, FONT, 11, function(t)
+  f.notes = editor(f, RIGHT_W, 80, FONT, 11, function(t)
     local b = boss()
     if b then DP.db.notes[b.key] = t end
   end)
   f.notes:SetPoint("TOPLEFT", x, -(ny + 14))
-  f.notes.edit:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+  f.notes.edit:SetTextColor(C.fg[1], C.fg[2], C.fg[3], MUTED)
 end
 
 local function buildFooter()
   local ft = CreateFrame("Frame", nil, f)
   ft:SetPoint("BOTTOMLEFT") ft:SetPoint("BOTTOMRIGHT") ft:SetHeight(FOOTER)
-  local bg = tex(ft, C.panel) bg:SetAllPoints()
-  local line = tex(ft, C.line, "BORDER") line:SetPoint("TOPLEFT") line:SetPoint("TOPRIGHT") line:SetHeight(1)
+  local bg = tex(ft, C.darker) bg:SetAllPoints()
+  divider(ft, "top")
 
-  f.ready = button(ft, "Ready check", 100, 24, C.cyan, "Ready check", "Starts a ready check. Needs lead or assist.")
+  f.ready = button(ft, "Ready check", 104, 24, "info", "Ready check", "Starts a ready check. Needs lead or assist.")
   f.ready:SetPoint("LEFT", PAD, 0)
   f.ready:SetScript("OnClick", function() C_PartyInfo.DoReadyCheck() end)
 
-  f.pull = button(ft, "Pull 10s", 84, 24, C.orange, "Pull timer", "Starts the game's 10 second pull countdown for the raid. Needs lead or assist.")
+  f.pull = button(ft, "Pull 10s", 88, 24, "warn", "Pull timer", "Starts the game's 10 second pull countdown for the raid. Needs lead or assist.")
   f.pull:SetPoint("LEFT", f.ready, "RIGHT", 6, 0)
   f.pull:SetScript("OnClick", function() C_PartyInfo.DoCountdown(10) end)
 
-  f.resetKills = button(ft, "Reset kills", 92, 24, nil, "Reset kills",
+  f.resetKills = button(ft, "Reset kills", 96, 24, nil, "Reset kills",
     "Marks every boss in this raid alive again. Kills are tracked from boss deaths while you're in the raid.")
   f.resetKills:SetPoint("RIGHT", -PAD, 0)
   f.resetKills:SetScript("OnClick", function()
@@ -406,17 +505,19 @@ local function buildFooter()
 end
 
 -- The marker strip, under the window: one row per marker, a secure button plus a note on
--- where it goes. Both kinds are secure: SetRaidTarget and PlaceRaidMarker are
--- HasRestrictions on Forever, so they go through Blizzard's own secure actions
--- ("raidtarget" and "worldmarker"), never a direct call.
+-- where it goes. Both kinds are secure: SetRaidTarget and PlaceRaidMarker are protected
+-- for addons on Forever, so they go through Blizzard's own secure actions ("raidtarget"
+-- and "worldmarker"), never a direct call. Secure buttons anchor only to frames, never to
+-- a FontString or Texture ("Cannot anchor protected frames to regions").
 local STRIP_ROW, STRIP_TOP, CHIP_W = 26, 30, 118
 
 local function chip(name, kind)
   local b = CreateFrame("Button", "DadPugs" .. (kind == "world" and "World" or "Icon") .. name, strip, "SecureActionButtonTemplate")
   b:SetSize(CHIP_W, 22)
   b:RegisterForClicks("AnyUp", "AnyDown")
-  b.bg = tex(b, C.dim) b.bg:SetAllPoints()
-  b.hover = tex(b, C.fg, "ARTWORK", 0.08) b.hover:SetAllPoints() b.hover:Hide()
+  b.bg = tex(b, C.floating) b.bg:SetAllPoints()
+  outline(b)
+  b.hover = tex(b, C.currentLine, "ARTWORK", HOVER) b.hover:SetAllPoints() b.hover:Hide()
   b.icon = b:CreateTexture(nil, "OVERLAY")
   b.icon:SetSize(16, 16)
   b.icon:SetPoint("LEFT", 6, 0)
@@ -425,7 +526,7 @@ local function chip(name, kind)
   b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
   b.label:SetWidth(CHIP_W - 32)
   b.label:SetWordWrap(false)
-  b.note = text(strip, FONT, 10, C.muted)
+  b.note = text(strip, FONT, 10, C.fg, MUTED)
   b.note:SetPoint("LEFT", b, "RIGHT", 10, 0)
   b.note:SetWidth(W - PAD * 2 - CHIP_W - 10)
   b.note:SetHeight(STRIP_ROW - 2)
@@ -441,13 +542,15 @@ local function buildStrip()
   strip = CreateFrame("Frame", "DadPugsMarkerStrip", UIParent)
   strip:SetSize(W, 34)
   strip:SetFrameStrata("MEDIUM")
-  local bg = tex(strip, C.panel) bg:SetAllPoints()
-  border(strip)
-  strip.label = text(strip, FONT_BOLD, 9, C.comment)
+  local bg = tex(strip, C.darker) bg:SetAllPoints()
+  outline(strip)
+  strip.label = text(strip, FONT_BOLD, 9, C.fg, MUTED)
   strip.label:SetPoint("TOPLEFT", PAD, -10)
   strip.label:SetText("SETUP")
-  strip.hint = text(strip, FONT, 10, C.comment)
+  strip.hint = text(strip, FONT, 10, C.fg, MUTED)
   strip.hint:SetPoint("LEFT", strip.label, "RIGHT", 12, 0)
+  strip.hint:SetWidth(W - PAD * 2 - 44 - 120)
+  strip.hint:SetWordWrap(false)
   strip:Hide()
 
   for name, wm in pairs(DP.data.WORLD) do
@@ -485,12 +588,13 @@ local function buildStrip()
 
   -- Clear every world marker: the worldmarker action with "clear" and no marker number.
   local clear = CreateFrame("Button", "DadPugsWorldClearAll", strip, "SecureActionButtonTemplate")
-  clear:SetSize(110, 20)
+  clear:SetSize(116, 20)
   clear:RegisterForClicks("AnyUp", "AnyDown")
   clear:SetAttribute("type", "worldmarker")
   clear:SetAttribute("action", "clear")
-  clear.bg = tex(clear, C.dim) clear.bg:SetAllPoints()
-  clear.hover = tex(clear, C.fg, "ARTWORK", 0.08) clear.hover:SetAllPoints() clear.hover:Hide()
+  clear.bg = tex(clear, C.floating) clear.bg:SetAllPoints()
+  outline(clear)
+  clear.hover = tex(clear, C.currentLine, "ARTWORK", HOVER) clear.hover:SetAllPoints() clear.hover:Hide()
   clear.label = text(clear, FONT_BOLD, 10, C.fg)
   clear.label:SetPoint("CENTER")
   clear.label:SetJustifyH("CENTER")
@@ -509,10 +613,11 @@ function M.build()
   f:SetFrameStrata("MEDIUM")
   f:SetMovable(true)
   f:SetClampedToScreen(true)
+  f:SetScale(clampScale(DP.db and DP.db.scale or 1))
   local pos = DP.db and DP.db.pos
   if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", 0, 60) end
-  local bg = tex(f, C.bg) bg:SetAllPoints()
-  border(f)
+  local bg = tex(f, C.dark) bg:SetAllPoints()
+  outline(f)
   table.insert(UISpecialFrames, "DadPugsFrame")
   f:SetScript("OnShow", function() M.refresh() end)
   f:SetScript("OnHide", function() M.refreshStrip() end)
@@ -530,32 +635,36 @@ function M.refreshEditor()
   local b = boss()
   if not f or not b then return end
   local t = f.edit.edit:GetText() or ""
-  local ok, problems, bytes = DP.macros.validate(t)
-  f.counter:SetText(string.format("%d/%d", bytes, DP.macros.LIMIT))
-  setColor(f.counter, bytes > DP.macros.LIMIT and C.red or (bytes > DP.macros.LIMIT - 10 and C.orange or C.comment))
+  local ok, problems, bytes = DP.text.validate(t)
+  f.counter:SetText(string.format("%d/%d", bytes, DP.text.LIMIT))
+  if bytes > DP.text.LIMIT then setColor(f.counter, C.red)
+  elseif bytes > DP.text.LIMIT - 10 then setColor(f.counter, C.orange)
+  else setColor(f.counter, C.fg, MUTED) end
   local dirty = isDirty(b)
   if not ok then
     f.status:SetText(table.concat(problems, ". ") .. ".")
     setColor(f.status, C.red)
   elseif dirty then
-    f.status:SetText("Unsaved changes. Save to post them and update the macro.")
+    f.status:SetText("Unsaved changes. Save to post them.")
     setColor(f.status, C.orange)
-  elseif DP.macros.isEdited(b) then
+  elseif DP.text.isEdited(b) then
     f.status:SetText("Your edit. Ready to post.")
     setColor(f.status, C.green)
   else
     f.status:SetText("Default text. Ready to post.")
     setColor(f.status, C.green)
   end
+  f.edit.invalid = not ok
+  M.refreshOutlines()
   local combat = InCombatLockdown()
   setEnabled(f.post, ok and not dirty and not combat)
   setEnabled(f.save, ok and dirty)
-  setEnabled(f.reset, DP.macros.isEdited(b) or dirty)
-  setEnabled(f.install, not combat)
+  setEnabled(f.reset, DP.text.isEdited(b) or dirty)
 end
 
 function M.refreshStrip()
-  -- Secure frames can't be created, moved or resized in combat; build late if we loaded in combat.
+  -- Secure frames can't be created, moved, resized or re-scaled in combat; build late if we
+  -- loaded in combat.
   if not f or InCombatLockdown() then return end
   if not strip then buildStrip() end
   local b = boss()
@@ -582,12 +691,14 @@ function M.refreshStrip()
   end
   if hasWorld then strip.clear:Show() end
   local hint = {}
-  if hasWorld then hint[#hint + 1] = "World marker: click, then click the ground. Right-click removes." end
-  if hasIcon then hint[#hint + 1] = "Raid icon: target the player, then click." end
+  if hasWorld then hint[#hint + 1] = "World: click, then the ground." end
+  if hasIcon then hint[#hint + 1] = "Icon: target, then click." end
+  hint[#hint + 1] = "Right-click removes."
   strip.hint:SetText(table.concat(hint, "  "))
   strip:SetHeight(STRIP_TOP + #markers * STRIP_ROW + 6)
-  -- Positioned in screen coordinates (not anchored to the window) so the window stays
-  -- an ordinary frame. Re-done on every drag stop and refresh.
+  -- Same scale as the window, positioned in screen coordinates (not anchored to it) so the
+  -- window stays an ordinary frame. Re-done on every drag stop, resize and refresh.
+  strip:SetScale(f:GetScale() or 1)
   strip:ClearAllPoints()
   local left, bottom = f:GetLeft(), f:GetBottom()
   if left and bottom then
@@ -599,19 +710,21 @@ function M.refreshStrip()
   RegisterStateDriver(strip, "visibility", "[combat] hide; show")
 end
 
+-- Role chip: classic accent label on Floating, functional border (the spec's indicators).
 local function roleChip()
-  local label, color
+  local label, textC, borderC
   if not IsInRaid() then
-    label, color = "NOT IN RAID", C.comment
+    label, textC, borderC = "NOT IN RAID", nil, C.currentLine
   elseif UnitIsGroupLeader("player") then
-    label, color = "LEAD", C.green
+    label, textC, borderC = "LEAD", C.green, C.fGreen
   elseif UnitIsGroupAssistant("player") or IsEveryoneAssistant() then
-    label, color = "ASSIST", C.cyan
+    label, textC, borderC = "ASSIST", C.cyan, C.fCyan
   else
-    label, color = "NO ASSIST", C.orange
+    label, textC, borderC = "NO ASSIST", C.orange, C.fOrange
   end
   f.chip.label:SetText(label)
-  f.chip.bg:SetColorTexture(color[1], color[2], color[3], 1)
+  if textC then setColor(f.chip.label, textC) else setColor(f.chip.label, C.fg, MUTED) end
+  setOutline(f.chip, borderC, textC and 1 or SUBTLE)
 end
 
 function M.refresh()
@@ -621,17 +734,19 @@ function M.refresh()
   if not r then return end
   if not ejScanned and not InCombatLockdown() then scanEJ() end
   f.raidName:SetText(r.name .. (DP.state.inRaidName == r.name and "" or "  (not inside)"))
+  f.scaleLabel:SetText(math.floor((DP.db.scale or 1) * 100 + 0.5) .. "%")
+  setEnabled(f.smaller, (DP.db.scale or 1) > SCALE_MIN + 0.001)
+  setEnabled(f.bigger, (DP.db.scale or 1) < SCALE_MAX - 0.001)
   roleChip()
   for i, row in ipairs(rows) do
     local rb = r.bosses[i]
     row.boss = rb
     if rb then
       setIcon(row.icon, rb)
-      row.num:SetText(string.format("%d  %s", i, rb.macroName))
+      row.num:SetText("BOSS " .. i)
       row.name:SetText(rb.name)
       local dead = DP.detect.killed(r, rb)
-      setColor(row.name, dead and C.comment or C.fg)
-      if dead then row.killed:Show() else row.killed:Hide() end
+      if dead then setColor(row.name, C.fg, MUTED) row.killed:Show() else setColor(row.name, C.fg) row.killed:Hide() end
       if rb == b then row.sel:Show() row.bar:Show() else row.sel:Hide() row.bar:Hide() end
       row:Show()
     else
@@ -641,10 +756,10 @@ function M.refresh()
   if b then
     setIcon(f.bossIcon, b)
     f.bossName:SetText(b.name)
-    f.macroName:SetText(b.macroName)
-    local installed = DP.macros.installedIndex(b) ~= nil
-    f.macroState:SetText(installed and "macro installed" or "macro not installed")
-    setColor(f.macroState, installed and C.green or C.comment)
+    local _, i = DP.data.bossByKey(r, b.key)
+    local n = b.markers and #b.markers or 0
+    f.bossSub:SetText(string.format("Boss %d of %d%s", i, #r.bosses,
+      n > 0 and string.format("  |  %d marker%s in SETUP below", n, n == 1 and "" or "s") or ""))
     local want = editorText(b)
     if f.edit.edit:GetText() ~= want then f.edit.edit:SetText(want) end
     local notes = DP.db.notes[b.key] or b.notes or ""
@@ -655,6 +770,9 @@ function M.refresh()
   M.refreshEditor()
   M.refreshStrip()
 end
+
+-- After combat: re-lay out the strip (it may have missed a boss change or a resize).
+function M.afterCombat() M.refresh() end
 
 function M.pulsePost(on)
   if not f then return end

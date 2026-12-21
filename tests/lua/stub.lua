@@ -47,27 +47,9 @@ C_PartyInfo = {
   DoCountdown = function(n) table.insert(S.countdowns, n) end,
 }
 
--- Macros: account macros only (index 1..120), the way the addon uses them.
-function GetNumMacros() return #S.macros, 0 end
-function GetMacroIndexByName(name)
-  for i, m in ipairs(S.macros) do if m.name == name then return i end end
-  return 0
-end
-function CreateMacro(name, icon, body, perCharacter)
-  assert(type(icon) == "number", "macro icon must be a fileID")
-  assert(perCharacter == nil, "macros must be account-wide")
-  assert(#name <= 16, "macro name over 16: " .. name)
-  assert(#body <= 255, "macro body over 255: " .. name)
-  assert(not S.combat, "CreateMacro in combat")
-  table.insert(S.macros, { name = name, icon = icon, body = body })
-  return #S.macros
-end
-function EditMacro(i, name, icon, body)
-  assert(not S.combat, "EditMacro in combat")
-  local m = S.macros[i]
-  S.macros[i] = { name = name or m.name, icon = icon or m.icon, body = body or m.body }
-  return i
-end
+-- DadPugs makes no macros (v0.3.0): any macro call is a bug.
+function CreateMacro() error("CreateMacro called: DadPugs makes no macros") end
+function EditMacro() error("EditMacro called: DadPugs makes no macros") end
 
 -- Encounter Journal.
 local function ejRaids() return S.ej and S.ej.tiers[S.ejTier] and S.ej.tiers[S.ejTier].raids or {} end
@@ -128,8 +110,21 @@ function Widget:SetText(t)
 end
 function Widget:GetText() return rawget(self, "_text") end
 function Widget:HasFocus() return rawget(self, "_focus") == true end
-function Widget:SetFocus() rawset(self, "_focus", true) end
-function Widget:ClearFocus() rawset(self, "_focus", false) end
+function Widget:SetFocus()
+  rawset(self, "_focus", true)
+  local s = rawget(self, "_scripts").OnEditFocusGained if s then s(self) end
+end
+function Widget:ClearFocus()
+  local was = rawget(self, "_focus")
+  rawset(self, "_focus", false)
+  local s = rawget(self, "_scripts").OnEditFocusLost if s and was then s(self) end
+end
+function Widget:SetScale(s)
+  if rawget(self, "_secure") and S.combat then error("ADDON_ACTION_BLOCKED: SetScale on a protected frame in combat") end
+  rawset(self, "_scale", s)
+end
+function Widget:GetScale() return rawget(self, "_scale") or 1 end
+function Widget:GetCenter() return 700, 500 end
 function Widget:GetPoint() return "CENTER", nil, "CENTER", 10, 60 end
 function Widget:GetLeft() return 400 end
 function Widget:GetBottom() return 300 end

@@ -1,6 +1,28 @@
 # Status
 
-## Now: v0.2.0 (2026-12-21), pre-release
+## Now: v0.3.0 (2026-12-21), pre-release
+
+From Travis's v0.2.0 run: the Ravus and Darlissa buttons (world markers and raid icons) work.
+- **Ravus baiter notes say "Target the DPS"**, melee or ranged, never a tank or healer.
+- **Del'lynar strat:**
+  - New markers: circle on the boss's spawn, square toward the door, triangle and diamond 20 yards to either side of the boss.
+  - Tanks back up through their own group to soak the orb, instead of running to the walls.
+  - New text: `/ra G1 {triangle} G2 {diamond}: your tank backs in, soak the orb` and `/ra Images teleport: go to DOOR. Again: back to CENTER {circle}`. The "run OPPOSITE" line is gone, and the text is 253 bytes. In chat the door is "DOOR", not `{square}`, because square means TANK SWAP.
+- **Window size:** `-` and `+` in the header, or `/dp scale 0.6-1.6`. It's on top of the game's UI scale, and the strip follows.
+- **No macros:** Install macros, the macro labels and `/dp install`/`list` are gone. The rows say BOSS 1 to 8. Post is still off in combat, so post before the pull.
+- **Dark mode per the Dracula spec:**
+  - darker surfaces, and the spec's functional colors for borders, the focus ring (purple) and the error ring (red)
+  - Comment purple only on disabled controls, because it fails 4.5:1 as text
+  - every text color tested at 4.5:1 or better
+
+## In-game checklist (v0.3.0)
+
+1. Screenshot the new look. Is it dark enough, and readable?
+2. Click `-` and `+`. The window shrinks and grows around its center, and the setup strip follows.
+3. Del'lynar shows 4 setup rows (circle spawn, square door, triangle and diamond groups), and each one places the right color.
+4. Still unconfirmed: Post inside a real raid (with assist), auto-select on pull, kill advance, and edits surviving `/reload`.
+
+## v0.2.0 (2026-12-21), pre-release
 
 From Travis's first in-game run of v0.1.0: the window, icons, Post preview, ready check and pull timer worked. Two errors (BugGrabber logs):
 - **Baiter buttons: `ADDON_ACTION_FORBIDDEN ... SetRaidTarget()`.** SetRaidTarget is protected for addons on Forever. Raid icon buttons are now secure `raidtarget` buttons (Blizzard's own action), so the call runs untainted.

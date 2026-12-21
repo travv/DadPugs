@@ -14,6 +14,7 @@ local DEFAULTS = {
   lastRaid = nil,
   pos = nil,
   iconSource = "auto", -- "auto" = in-game portrait first, "bundled" = always the Method image
+  scale = 1,           -- window size multiplier, on top of the game's UI scale
 }
 
 function DP.say(msg)
@@ -101,8 +102,7 @@ function handlers.PARTY_LEADER_CHANGED() if DP.ui then DP.ui.refresh() end end
 function handlers.PLAYER_REGEN_DISABLED() if DP.ui then DP.ui.refresh() end end
 
 function handlers.PLAYER_REGEN_ENABLED()
-  DP.macros.flushPending(DP.state.raid)
-  if DP.ui then DP.ui.refresh() end
+  if DP.ui then DP.ui.afterCombat() end
 end
 
 local events = CreateFrame("Frame")
@@ -112,12 +112,11 @@ DP.handlers = handlers
 
 local HELP = {
   "/dp or /dadpugs: open or close the window (every command below works with /dp too)",
-  "/dadpugs post: post the selected boss to raid chat",
-  "/dadpugs install: create or update every boss macro (BD-1-Chillhowl and so on)",
-  "/dadpugs list: show which boss macros are installed",
-  "/dadpugs reset: clear this raid's kills",
-  "/dadpugs auto: turn auto-open on entering the raid on or off",
-  "/dadpugs icons: switch between in-game portraits and the bundled images",
+  "/dp post: post the selected boss to raid chat",
+  "/dp scale 0.8: window size, 0.6 to 1.6 (the - and + buttons in the header do the same)",
+  "/dp reset: clear this raid's kills",
+  "/dp auto: turn auto-open on entering the raid on or off",
+  "/dp icons: switch between in-game portraits and the bundled images",
 }
 
 SLASH_DADPUGS1 = "/dadpugs"
@@ -129,18 +128,12 @@ SlashCmdList["DADPUGS"] = function(arg)
     if DP.ui then DP.ui.toggle() end
   elseif cmd == "post" then
     if boss then DP.chat.post(boss) end
-  elseif cmd == "install" then
-    local c, u, s = DP.macros.installAll(raid)
-    if c then
-      DP.say(string.format("%d created, %d updated, %d skipped (no free account macro slots). Open /macro to drag them to your bars.", c, u, s))
+  elseif cmd == "scale" then
+    local n = tonumber((arg or ""):match("scale%s+([%d%.]+)"))
+    if n and DP.ui then
+      DP.ui.setScale(n)
     else
-      DP.say(u .. ".")
-    end
-    if DP.ui then DP.ui.refresh() end
-  elseif cmd == "list" then
-    for _, b in ipairs(raid.bosses) do
-      DP.say(b.macroName .. (DP.macros.installedIndex(b) and " (installed)" or " (not installed)")
-        .. (DP.macros.isEdited(b) and ", edited" or ""))
+      DP.say("window size is " .. math.floor((DP.db.scale or 1) * 100 + 0.5) .. "%. Try /dp scale 0.8 (0.6 to 1.6).")
     end
   elseif cmd == "reset" then
     DP.detect.resetKills(raid)
