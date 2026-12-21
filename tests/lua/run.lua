@@ -68,12 +68,15 @@ do
 
   -- Del'lynar: circle on spawn, square toward the door, triangle/diamond 20 yards to each side
   local del = DP.data.bossByKey(raid, "dellynar")
-  local marks = {}
-  for _, m in ipairs(del.markers) do marks[m.mark] = m end
+  local marks, icons = {}, {}
+  for _, m in ipairs(del.markers) do if m.kind == "world" then marks[m.mark] = m else icons[m.mark] = m end end
   check(marks.circle and marks.circle.where:find("spawn") ~= nil, "Del'lynar circle on the boss spawn")
   check(marks.square and marks.square.where:find("door") ~= nil, "Del'lynar square toward the door")
-  check(marks.triangle and marks.triangle.where:find("20 yards") ~= nil, "Del'lynar triangle 20 yards to a side")
-  check(marks.diamond and marks.diamond.where:find("20 yards") ~= nil, "Del'lynar diamond 20 yards to a side")
+  check(marks.triangle.where:find("^8 yards") ~= nil, "Del'lynar triangle 8 yards to a side")
+  check(marks.diamond.where:find("^8 yards") ~= nil, "Del'lynar diamond 8 yards to a side")
+  check(not del.notes:find("20 yards"), "Del'lynar notes no longer say 20 yards")
+  eq(icons.triangle and icons.triangle.label, "Tank A", "Del'lynar triangle raid icon on Tank A")
+  eq(icons.diamond and icons.diamond.label, "Tank B", "Del'lynar diamond raid icon on Tank B")
   check(not del.text:find("OPPOSITE"), "Del'lynar text no longer sends the raid to the opposite wall")
   check(del.text:find("DOOR") and del.text:find("CENTER {circle}"), "Del'lynar text: door, then back to center")
   check(not del.text:find("{square}", 1 + #"/rw {skull} DEL'LYNAR SONGWOOD - READ RAID CHAT {skull}\n/ra {square}"),
@@ -373,7 +376,16 @@ do
   check(ok, "selecting Del'lynar lays out the strip without errors: " .. tostring(err))
   eq(strip:IsShown(), true, "Del'lynar shows the setup strip")
   eq(S.stateDrivers[strip], "[combat] hide; show", "strip hides itself in combat")
-  eq(strip._h, 30 + 4 * 26 + 6, "strip sized for four rows")
+  eq(strip._h, 30 + 6 * 26 + 6, "strip sized for six rows")
+  eq(DP.ui.iconButtons.triangle:IsShown(), true, "Tank A icon button")
+  eq(DP.ui.iconButtons.triangle.label:GetText(), "Tank A", "labelled Tank A")
+  eq(DP.ui.iconButtons.diamond.label:GetText(), "Tank B", "labelled Tank B")
+  eq(DP.ui.iconButtons.triangle._point[5], -(30 + 4 * 26), "tank icons come after the four world markers")
+  S.units.target = { name = "Tanky Mctank" }
+  S.click(DP.ui.iconButtons.triangle)
+  eq(S.raidTargets[#S.raidTargets][2], 4, "Tank A gets the triangle raid icon")
+  S.units.target = nil
+  S.raidTargets = {}
   for _, mark in ipairs({ "circle", "square", "triangle", "diamond" }) do
     eq(DP.ui.worldButtons[mark]:IsShown(), true, "Del'lynar " .. mark .. " world button")
     eq(DP.ui.worldButtons[mark]._point[2], strip, mark .. " anchored to the strip frame")

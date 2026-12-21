@@ -10,7 +10,7 @@ Raids so far: **The Barrow Deeps** (8 bosses; Umbrinoth isn't included).
 - **One-click instructions.** Post sends the selected boss's text: a raid warning title (`{skull} CHILLHOWL - READ RAID CHAT {skull}`), then short action-first lines in raid chat. Without lead or assist, the title goes to raid chat instead. Posting is off in combat, so post before the pull.
 - **Editable text with the limits built in.** Each boss's text is 255 bytes max, with one `/rw` title line first and the rest `/ra`. The editor counts bytes live, says what's wrong, and won't save text that breaks a rule. Reset to default puts the built-in text back. No macros needed.
 - **Marker setup.** Bosses with assigned spots get a SETUP strip under the window, one row per marker with a short note on where it goes:
-  - Del'lynar Songwood: circle on the boss's spawn, square toward the door, and triangle and diamond 20 yards to either side for the two soak groups.
+  - Del'lynar Songwood: circle on the boss's spawn, square toward the door, triangle and diamond 8 yards to either side for the two soak groups, plus the matching raid icons for each group's tank.
   - Ravus and Darlissa: world triangle and diamond at each boss's end of the room, plus the same two raid icons for the charm baiters (any DPS, never a tank or healer).
   - Sonya Darkhallow: world triangle, diamond and circle for the 75%, 50% and 25% intermission stacks.
   World markers: click, then click the ground; right-click removes one, and Clear markers removes them all. Raid icons: target the player, then click; right-click removes it. The strip hides in combat.

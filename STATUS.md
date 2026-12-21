@@ -1,6 +1,22 @@
 # Status
 
-## Now: v0.3.0 (2026-12-21), pre-release
+## Now: v1.0.0 (2026-12-21), full release
+
+From Travis's v0.3.0 run, where every button worked:
+- Del'lynar's triangle and diamond world markers now go 8 yards to either side of the boss (was 20).
+- Del'lynar now has raid icon buttons: triangle for Tank A and diamond for Tank B, matching their groups. The setup strip shows 6 rows.
+- Released as 1.0.0 at Travis's call.
+
+### Not yet confirmed in a real raid
+These are covered by the tests but not by an in-game run:
+- Post inside a raid with assist (SendChatMessage is HasRestrictions, though ready check and pull, which are too, work).
+- Auto-select on pull and on entering the instance (matching is by name, and learns the IDs once seen).
+- Moving to the next boss after a kill.
+- Edits and notes surviving `/reload`.
+
+If any of these misbehave on raid night, note what happened (for a missed pull, what ENCOUNTER_START called the boss) and it becomes 1.0.1.
+
+## v0.3.0 (2026-12-21), pre-release
 
 From Travis's v0.2.0 run: the Ravus and Darlissa buttons (world markers and raid icons) work.
 - **Ravus baiter notes say "Target the DPS"**, melee or ranged, never a tank or healer.

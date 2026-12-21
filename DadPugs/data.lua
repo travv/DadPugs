@@ -80,9 +80,13 @@ M.RAIDS = {
           { kind = "world", mark = "square", label = "Door",
             where = "Toward the door: the raid runs here when the images first teleport." },
           { kind = "world", mark = "triangle", label = "Group 1",
-            where = "20 yards to one side of the boss. Group 1 stands here; Tank A backs into it for the orb." },
+            where = "8 yards to one side of the boss. Group 1 stands here; Tank A backs into it for the orb." },
           { kind = "world", mark = "diamond", label = "Group 2",
-            where = "20 yards to the other side. Group 2 stands here; Tank B backs into it for the orb." },
+            where = "8 yards to the other side. Group 2 stands here; Tank B backs into it for the orb." },
+          { kind = "icon", mark = "triangle", label = "Tank A",
+            where = "Target Group 1's tank (backs into the triangle group for the orb), then click." },
+          { kind = "icon", mark = "diamond", label = "Tank B",
+            where = "Target Group 2's tank (backs into the diamond group for the orb), then click." },
         },
         text = [[
 /rw {skull} DEL'LYNAR SONGWOOD - READ RAID CHAT {skull}
@@ -90,7 +94,7 @@ M.RAIDS = {
 /ra G1 {triangle} G2 {diamond}: your tank backs in, soak the orb
 /ra Images teleport: go to DOOR. Again: back to CENTER {circle}
 /ra Tempest on you: 5yd out]],
-        notes = "Group 1 = Tank A, a healer and 3 DPS at triangle. Group 2 = Tank B, a healer and 3 DPS at diamond, each 20 yards to a side of the boss. The targeted tank backs up through their own group so the group soaks the orb; tanks don't run to the walls. The tanks alternate, so the groups alternate soaks. When the images first teleport, everyone runs to the door (square). They teleport to the raid again, so everyone goes back to the center (circle).",
+        notes = "Group 1 = Tank A, a healer and 3 DPS at triangle. Group 2 = Tank B, a healer and 3 DPS at diamond, each 8 yards to a side of the boss. Tank A wears the triangle icon and Tank B the diamond, so each group can see its tank. The targeted tank backs up through their own group so the group soaks the orb; tanks don't run to the walls. The tanks alternate, so the groups alternate soaks. When the images first teleport, everyone runs to the door (square). They teleport to the raid again, so everyone goes back to the center (circle).",
       },
       {
         key = "ravus", name = "Ravus and Darlissa", icon = "ravus",
