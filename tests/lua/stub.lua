@@ -34,7 +34,12 @@ function UnitIsGroupAssistant(unit) return unit == "player" and S.group.assist e
 function IsEveryoneAssistant() return S.group.everyone end
 function UnitExists(unit) return S.units[unit] ~= nil end
 function UnitName(unit) if S.units[unit] then return S.units[unit].name end end
-function SetRaidTarget(unit, idx) table.insert(S.raidTargets, { unit, idx }) end
+-- Protected on Forever (ADDON_ACTION_FORBIDDEN from addon code, seen in game 2026-12-21).
+-- Only the secure button emulation below may set icons or place markers.
+function SetRaidTarget() error("ADDON_ACTION_FORBIDDEN: AddOn tried to call the protected function 'SetRaidTarget()'") end
+function PlaceRaidMarker() error("ADDON_ACTION_FORBIDDEN: PlaceRaidMarker") end
+function ClearRaidMarker() error("ADDON_ACTION_FORBIDDEN: ClearRaidMarker") end
+S.worldMarkers = {}   -- every secure worldmarker action: { action, marker }
 
 C_ChatInfo = { SendChatMessage = function(msg, chatType) table.insert(S.chat, { msg, chatType }) end }
 C_PartyInfo = {
@@ -144,12 +149,26 @@ function Widget:Play() rawset(self, "_playing", true) end
 function Widget:Stop() rawset(self, "_playing", false) end
 function Widget:SetAttribute(k, v) rawget(self, "_attr")[k] = v end
 function Widget:GetAttribute(k) return rawget(self, "_attr")[k] end
-function Widget:SetPoint(...)
+function Widget:SetPoint(point, rel, ...)
   if rawget(self, "_secure") and S.combat then error("ADDON_ACTION_BLOCKED: SetPoint on a secure frame in combat") end
-  rawset(self, "_point", { ... })
+  -- Seen in game 2026-12-21: "Cannot anchor protected frames to regions".
+  if rawget(self, "_secure") and type(rel) == "table" then
+    local k = rawget(rel, "_kind")
+    if k == "FontString" or k == "Texture" then error("Action[SetPoint] failed because[Cannot anchor protected frames to regions]") end
+  end
+  rawset(self, "_point", { point, rel, ... })
+end
+function Widget:SetHeight(h)
+  if rawget(self, "_secure") and S.combat then error("ADDON_ACTION_BLOCKED: SetHeight on a protected frame in combat") end
+  rawset(self, "_h", h)
+end
+function Widget:HookScript(name, fn)
+  local hooks = rawget(self, "_hooks")
+  hooks[name] = hooks[name] or {}
+  table.insert(hooks[name], fn)
 end
 local function newWidget(kind)
-  return setmetatable({ _kind = kind, _scripts = {}, _events = {}, _attr = {} }, Widget)
+  return setmetatable({ _kind = kind, _scripts = {}, _events = {}, _attr = {}, _hooks = {} }, Widget)
 end
 function Widget:CreateFontString() return newWidget("FontString") end
 function Widget:CreateTexture() return newWidget("Texture") end
@@ -184,7 +203,37 @@ function S.fire(event, ...)
   end
 end
 
-function S.click(b, button) b._scripts.OnClick(b, button or "LeftButton") end
+-- The parts of SECURE_ACTIONS (Blizzard_FrameXMLBase/SecureTemplates.lua) the addon uses.
+-- Attributes with a "2" suffix apply to the right button, as SecureButton_GetModifiedAttribute does.
+local function attr(b, name, button)
+  local v = button == "RightButton" and b._attr[name .. "2"] or nil
+  if v == nil then v = b._attr[name] end
+  return v
+end
+local function secureClick(b, button)
+  local kind = attr(b, "type", button)
+  local action = attr(b, "action", button)
+  local marker = tonumber(attr(b, "marker", button))
+  if kind == "worldmarker" then
+    table.insert(S.worldMarkers, { action or "toggle", marker })
+  elseif kind == "raidtarget" then
+    local unit = attr(b, "unit", button) or "target"
+    if not S.units[unit] then return end
+    if action == "clear" then table.insert(S.raidTargets, { unit, 0 })
+    else table.insert(S.raidTargets, { unit, marker or 1 }) end
+  end
+end
+
+function S.click(b, button)
+  button = button or "LeftButton"
+  if b._secure and b._template == "SecureActionButtonTemplate" then
+    assert(b._scripts.OnClick == nil, "never replace a secure button's OnClick (use HookScript)")
+    secureClick(b, button)
+  else
+    b._scripts.OnClick(b, button)
+  end
+  for _, h in ipairs(b._hooks.OnClick or {}) do h(b, button) end
+end
 function S.type(editbox, text)
   rawset(editbox, "_text", text)
   editbox._scripts.OnTextChanged(editbox, true)

@@ -111,7 +111,7 @@ events:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
 DP.handlers = handlers
 
 local HELP = {
-  "/dadpugs: open or close the window",
+  "/dp or /dadpugs: open or close the window (every command below works with /dp too)",
   "/dadpugs post: post the selected boss to raid chat",
   "/dadpugs install: create or update every boss macro (BD-1-Chillhowl and so on)",
   "/dadpugs list: show which boss macros are installed",
@@ -121,6 +121,7 @@ local HELP = {
 }
 
 SLASH_DADPUGS1 = "/dadpugs"
+SLASH_DADPUGS2 = "/dp"
 SlashCmdList["DADPUGS"] = function(arg)
   local cmd = ((arg or ""):lower():match("^%s*(%S*)")) or ""
   local raid, boss = DP.state.raid, DP.state.boss

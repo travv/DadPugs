@@ -1,8 +1,8 @@
 -- DadPugs: the raid leader's window, plus the marker strip under it.
 -- Flat dark style: solid Dracula panels, 1px borders, one purple accent, Geist type.
 --
--- The world marker buttons are secure (SecureActionButtonTemplate, type "worldmarker"),
--- so they live on their own strip parented to UIParent, NOT inside the main window.
+-- The marker buttons are secure (SecureActionButtonTemplate, types "worldmarker" and
+-- "raidtarget"), so they live on their own strip parented to UIParent, NOT inside the main window.
 -- That keeps the main window an ordinary frame you can close in combat. A state driver
 -- hides the strip in combat; it's re-laid out only out of combat.
 local _, DP = ...
@@ -405,7 +405,38 @@ local function buildFooter()
   end)
 end
 
--- The marker strip: secure world-marker buttons plus raid-icon buttons, under the window.
+-- The marker strip, under the window: one row per marker, a secure button plus a note on
+-- where it goes. Both kinds are secure: SetRaidTarget and PlaceRaidMarker are
+-- HasRestrictions on Forever, so they go through Blizzard's own secure actions
+-- ("raidtarget" and "worldmarker"), never a direct call.
+local STRIP_ROW, STRIP_TOP, CHIP_W = 26, 30, 118
+
+local function chip(name, kind)
+  local b = CreateFrame("Button", "DadPugs" .. (kind == "world" and "World" or "Icon") .. name, strip, "SecureActionButtonTemplate")
+  b:SetSize(CHIP_W, 22)
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b.bg = tex(b, C.dim) b.bg:SetAllPoints()
+  b.hover = tex(b, C.fg, "ARTWORK", 0.08) b.hover:SetAllPoints() b.hover:Hide()
+  b.icon = b:CreateTexture(nil, "OVERLAY")
+  b.icon:SetSize(16, 16)
+  b.icon:SetPoint("LEFT", 6, 0)
+  b.icon:SetTexture(RAID_ICON .. DP.data.ICON[name])
+  b.label = text(b, FONT_BOLD, 10, C.fg)
+  b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
+  b.label:SetWidth(CHIP_W - 32)
+  b.label:SetWordWrap(false)
+  b.note = text(strip, FONT, 10, C.muted)
+  b.note:SetPoint("LEFT", b, "RIGHT", 10, 0)
+  b.note:SetWidth(W - PAD * 2 - CHIP_W - 10)
+  b.note:SetHeight(STRIP_ROW - 2)
+  b.note:SetWordWrap(true)
+  b.note:SetJustifyV("MIDDLE")
+  b.kind, b.mark, b.forLabel = kind, name, false
+  b:Hide()
+  b.note:Hide()
+  return b
+end
+
 local function buildStrip()
   strip = CreateFrame("Frame", "DadPugsMarkerStrip", UIParent)
   strip:SetSize(W, 34)
@@ -413,61 +444,61 @@ local function buildStrip()
   local bg = tex(strip, C.panel) bg:SetAllPoints()
   border(strip)
   strip.label = text(strip, FONT_BOLD, 9, C.comment)
-  strip.label:SetPoint("LEFT", PAD, 0)
+  strip.label:SetPoint("TOPLEFT", PAD, -10)
   strip.label:SetText("SETUP")
   strip.hint = text(strip, FONT, 10, C.comment)
-  strip.hint:SetPoint("RIGHT", -PAD, 0)
-  strip.hint:SetJustifyH("RIGHT")
+  strip.hint:SetPoint("LEFT", strip.label, "RIGHT", 12, 0)
   strip:Hide()
 
   for name, wm in pairs(DP.data.WORLD) do
-    local b = CreateFrame("Button", "DadPugsWorldMarker" .. wm, strip, "SecureActionButtonTemplate")
-    b:SetSize(104, 24)
-    b:RegisterForClicks("AnyUp", "AnyDown")
+    local b = chip(name, "world")
     b:SetAttribute("type", "worldmarker")
     b:SetAttribute("marker", wm)
     b:SetAttribute("action", "set")
     b:SetAttribute("type2", "worldmarker")
     b:SetAttribute("action2", "clear")
-    b.bg = tex(b, C.dim) b.bg:SetAllPoints()
-    b.hover = tex(b, C.fg, "ARTWORK", 0.08) b.hover:SetAllPoints() b.hover:Hide()
-    b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetSize(16, 16)
-    b.icon:SetPoint("LEFT", 6, 0)
-    b.icon:SetTexture(RAID_ICON .. DP.data.ICON[name])
-    b.label = text(b, FONT_BOLD, 10, C.fg)
-    b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
-    b.kind, b.mark, b.forLabel = "world", name, false
-    tip(b, "Place a world marker", function()
-      return "Click, then click the ground to place the " .. name .. " marker" .. (b.forLabel and (" (" .. b.forLabel .. ")") or "")
-        .. ". Right-click clears it. Needs lead or assist."
+    tip(b, "World marker: " .. name, function()
+      return "Click, then click the ground to place it" .. (b.forLabel and (" for " .. b.forLabel) or "")
+        .. ". Right-click removes it. Needs lead or assist."
     end)
-    b:Hide()
     worldButtons[name] = b
   end
 
   for name, idx in pairs(DP.data.ICON) do
-    local b = button(strip, "", 104, 24, nil, "Mark your target", function()
-      return "Target the player first, then click to put " .. name .. " on them"
-        .. (iconButtons[name].forLabel and (" (" .. iconButtons[name].forLabel .. ")") or "") .. "."
+    local b = chip(name, "icon")
+    b:SetAttribute("type", "raidtarget")
+    b:SetAttribute("unit", "target")
+    b:SetAttribute("marker", idx)
+    b:SetAttribute("action", "set")
+    b:SetAttribute("type2", "raidtarget")
+    b:SetAttribute("action2", "clear")
+    -- Runs after the secure action; only explains a click with nothing targeted.
+    b:HookScript("OnClick", function()
+      if not UnitExists("target") then DP.say("target the player first, then click the icon.") end
     end)
-    b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetSize(16, 16)
-    b.icon:SetPoint("LEFT", 6, 0)
-    b.icon:SetTexture(RAID_ICON .. idx)
-    b.label:ClearAllPoints()
-    b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
-    b:SetScript("OnClick", function()
-      if not UnitExists("target") then
-        DP.say("target the player first, then click the icon.")
-        return
-      end
-      SetRaidTarget("target", idx)
+    tip(b, "Raid icon: " .. name, function()
+      return "Target the player, then click to put " .. name .. " on them" .. (b.forLabel and (" (" .. b.forLabel .. ")") or "")
+        .. ". Right-click removes it from your target."
     end)
-    b.kind, b.mark, b.forLabel = "icon", name, false
-    b:Hide()
     iconButtons[name] = b
   end
+
+  -- Clear every world marker: the worldmarker action with "clear" and no marker number.
+  local clear = CreateFrame("Button", "DadPugsWorldClearAll", strip, "SecureActionButtonTemplate")
+  clear:SetSize(110, 20)
+  clear:RegisterForClicks("AnyUp", "AnyDown")
+  clear:SetAttribute("type", "worldmarker")
+  clear:SetAttribute("action", "clear")
+  clear.bg = tex(clear, C.dim) clear.bg:SetAllPoints()
+  clear.hover = tex(clear, C.fg, "ARTWORK", 0.08) clear.hover:SetAllPoints() clear.hover:Hide()
+  clear.label = text(clear, FONT_BOLD, 10, C.fg)
+  clear.label:SetPoint("CENTER")
+  clear.label:SetJustifyH("CENTER")
+  clear.label:SetText("Clear markers")
+  clear:SetPoint("TOPRIGHT", -PAD, -5)
+  tip(clear, "Clear all world markers", "Removes every world marker on the ground. Needs lead or assist.")
+  clear:Hide()
+  strip.clear = clear
 end
 
 function M.build()
@@ -524,29 +555,37 @@ function M.refreshEditor()
 end
 
 function M.refreshStrip()
-  -- Secure frames can't be created or moved in combat; build late if we loaded in combat.
+  -- Secure frames can't be created, moved or resized in combat; build late if we loaded in combat.
   if not f or InCombatLockdown() then return end
   if not strip then buildStrip() end
   local b = boss()
   local markers = b and b.markers
-  for _, btn in pairs(worldButtons) do btn:Hide() end
-  for _, btn in pairs(iconButtons) do btn:Hide() end
+  for _, btn in pairs(worldButtons) do btn:Hide() btn.note:Hide() end
+  for _, btn in pairs(iconButtons) do btn:Hide() btn.note:Hide() end
+  strip.clear:Hide()
   if not (f and f:IsShown() and markers and #markers > 0) then
     UnregisterStateDriver(strip, "visibility")
     strip:Hide()
     return
   end
-  local prev = strip.label
-  for _, m in ipairs(markers) do
+  local hasWorld, hasIcon = false, false
+  for i, m in ipairs(markers) do
     local btn = (m.kind == "world" and worldButtons or iconButtons)[m.mark]
     btn.forLabel = m.label
     btn.label:SetText(m.label)
+    btn.note:SetText(m.where or "")
     btn:ClearAllPoints()
-    btn:SetPoint("LEFT", prev, "RIGHT", prev == strip.label and 12 or 6, 0)
+    btn:SetPoint("TOPLEFT", strip, "TOPLEFT", PAD, -(STRIP_TOP + (i - 1) * STRIP_ROW))
     btn:Show()
-    prev = btn
+    btn.note:Show()
+    if m.kind == "world" then hasWorld = true else hasIcon = true end
   end
-  strip.hint:SetText(markers[1].kind == "world" and "click, then click the ground" or "target a player, then click")
+  if hasWorld then strip.clear:Show() end
+  local hint = {}
+  if hasWorld then hint[#hint + 1] = "World marker: click, then click the ground. Right-click removes." end
+  if hasIcon then hint[#hint + 1] = "Raid icon: target the player, then click." end
+  strip.hint:SetText(table.concat(hint, "  "))
+  strip:SetHeight(STRIP_TOP + #markers * STRIP_ROW + 6)
   -- Positioned in screen coordinates (not anchored to the window) so the window stays
   -- an ordinary frame. Re-done on every drag stop and refresh.
   strip:ClearAllPoints()

@@ -76,8 +76,10 @@ M.RAIDS = {
         key = "dellynar", name = "Del'lynar Songwood", macroName = "BD-6-Del'lynar", icon = "dellynar",
         unitNames = { "Del'lynar Songwood" },
         markers = {
-          { kind = "world", mark = "triangle", label = "Group 1" },
-          { kind = "world", mark = "diamond", label = "Group 2" },
+          { kind = "world", mark = "triangle", label = "Group 1",
+            where = "Middle of one side wall. Group 1 (Tank A) stands here to soak its orbs." },
+          { kind = "world", mark = "diamond", label = "Group 2",
+            where = "Middle of the opposite wall. Group 2 (Tank B) stands here to soak its orbs." },
         },
         text = [[
 /rw {skull} DEL'LYNAR SONGWOOD - READ RAID CHAT {skull}
@@ -91,23 +93,32 @@ M.RAIDS = {
         key = "ravus", name = "Ravus and Darlissa", macroName = "BD-7-Ravus", icon = "ravus",
         unitNames = { "Ravus", "Darlissa" },
         markers = {
-          { kind = "icon", mark = "triangle", label = "Baiter 1" },
-          { kind = "icon", mark = "diamond", label = "Baiter 2" },
+          { kind = "world", mark = "triangle", label = "Ravus end",
+            where = "Far end of the room behind Ravus: his tank holds him here, Baiter 1 stands behind." },
+          { kind = "world", mark = "diamond", label = "Darlissa end",
+            where = "The opposite end, behind Darlissa: her tank holds her here, Baiter 2 stands behind." },
+          { kind = "icon", mark = "triangle", label = "Baiter 1",
+            where = "Target the melee baiting Ravus (stands at the triangle marker), then click." },
+          { kind = "icon", mark = "diamond", label = "Baiter 2",
+            where = "Target the melee baiting Darlissa (stands at the diamond marker), then click." },
         },
         text = [[
 /rw {skull} RAVUS + DARLISSA - READ RAID CHAT {skull}
 /ra Bosses at opposite ends, NEVER together. Ranged/heals center.
 /ra Pink orb: drop it at the wall, keep middle clear.
 /ra {triangle}{diamond} bait charm. Charmed? CC + dmg to 50%, NO DOTS.]],
-        notes = "Charm-bait fight: target each baiting DPS (melee, one behind each boss) and click their icon. Each boss keeps its own tank, so there's no swap.",
+        notes = "Charm-bait fight. Put the triangle and diamond world markers at each end, then target each baiting melee DPS and give them the matching icon: triangle behind Ravus, diamond behind Darlissa. Each boss keeps its own tank, so there's no swap.",
       },
       {
         key = "sonya", name = "Sonya Darkhallow", macroName = "BD-8-Sonya", icon = "sonya",
         unitNames = { "Sonya Darkhallow" },
         markers = {
-          { kind = "world", mark = "triangle", label = "75%" },
-          { kind = "world", mark = "diamond", label = "50%" },
-          { kind = "world", mark = "circle", label = "25%" },
+          { kind = "world", mark = "triangle", label = "75% stack",
+            where = "Outer edge of the room, on clean floor: the first intermission stack spot." },
+          { kind = "world", mark = "diamond", label = "50% stack",
+            where = "Outer edge, about a third of the way around counter-clockwise from triangle." },
+          { kind = "world", mark = "circle", label = "25% stack",
+            where = "Outer edge, another third counter-clockwise, away from the old pools." },
         },
         text = [[
 /rw {skull} SONYA DARKHALLOW - READ RAID CHAT {skull}

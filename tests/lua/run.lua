@@ -317,30 +317,61 @@ do
   -- no markers: strip hidden
   local strip = DP.ui.strip()
   eq(strip:IsShown(), false, "Chillhowl has no setup strip")
-  -- Del'lynar: world triangle + diamond, secure buttons with the WORLD numbering
-  DP.select(DP.data.bossByKey(raid, "dellynar"), "click")
+  -- every marker button is a secure button anchored to the strip frame (never a region)
+  for name, b in pairs(DP.ui.worldButtons) do
+    eq(b._template, "SecureActionButtonTemplate", name .. " world button is secure")
+  end
+  for name, b in pairs(DP.ui.iconButtons) do
+    eq(b._template, "SecureActionButtonTemplate", name .. " icon button is secure")
+    eq(b:GetAttribute("type"), "raidtarget", name .. " icon button uses the secure raidtarget action")
+  end
+
+  -- Del'lynar: world triangle + diamond, with the WORLD numbering and placement notes
+  local ok, err = pcall(function() DP.select(DP.data.bossByKey(raid, "dellynar"), "click") end)
+  check(ok, "selecting Del'lynar lays out the strip without errors: " .. tostring(err))
   eq(strip:IsShown(), true, "Del'lynar shows the setup strip")
   eq(S.stateDrivers[strip], "[combat] hide; show", "strip hides itself in combat")
   local tri = DP.ui.worldButtons.triangle
   eq(tri:IsShown(), true, "triangle world button shown")
+  eq(tri._point[2], strip, "anchored to the strip frame")
   eq(tri:GetAttribute("type"), "worldmarker", "secure worldmarker action")
-  eq(tri:GetAttribute("marker"), 2, "triangle uses world marker 2")
-  eq(tri:GetAttribute("action"), "set", "left click places")
-  eq(tri:GetAttribute("action2"), "clear", "right click clears")
   eq(tri.label:GetText(), "Group 1", "labelled Group 1")
-  eq(DP.ui.worldButtons.diamond:GetAttribute("marker"), 3, "diamond world marker 3")
+  check((tri.note:GetText() or ""):find("side wall") ~= nil, "triangle has a placement note")
+  eq(tri.note:IsShown(), true, "note shown")
+  eq(strip.clear:IsShown(), true, "Clear markers shown on a world-marker boss")
+  S.click(tri)
+  eq(S.worldMarkers[1][1], "set", "left click places")
+  eq(S.worldMarkers[1][2], 2, "triangle places world marker 2")
+  S.click(tri, "RightButton")
+  eq(S.worldMarkers[2][1], "clear", "right click clears")
+  eq(S.worldMarkers[2][2], 2, "and clears that marker")
+  S.click(DP.ui.worldButtons.diamond)
+  eq(S.worldMarkers[3][2], 3, "diamond places world marker 3")
+  S.click(strip.clear)
+  eq(S.worldMarkers[4][1], "clear", "Clear markers clears")
+  eq(S.worldMarkers[4][2], nil, "every marker (no number)")
   eq(DP.ui.worldButtons.circle:IsShown(), false, "circle not used on Del'lynar")
-  eq(rawget(tri, "_parent"), strip, "secure buttons live on the strip, not the window")
+  eq(DP.ui.worldButtons.triangle._parent, strip, "secure buttons live on the strip, not the window")
+
   -- Sonya: three world markers
   DP.select(DP.data.bossByKey(raid, "sonya"), "click")
-  eq(DP.ui.worldButtons.circle:GetAttribute("marker"), 6, "circle world marker 6")
-  eq(DP.ui.worldButtons.circle.label:GetText(), "25%", "circle = 25%")
-  -- Ravus: raid icons on targets
+  S.click(DP.ui.worldButtons.circle)
+  eq(S.worldMarkers[#S.worldMarkers][2], 6, "circle places world marker 6")
+  eq(DP.ui.worldButtons.circle.label:GetText(), "25% stack", "circle = 25% stack")
+  eq(strip._h, 30 + 3 * 26 + 6, "strip sized for three rows")
+
+  -- Ravus: world markers AND raid icons in the same colors
   DP.select(DP.data.bossByKey(raid, "ravus"), "click")
+  eq(DP.ui.worldButtons.triangle:IsShown(), true, "Ravus has a triangle world marker")
+  eq(DP.ui.worldButtons.diamond:IsShown(), true, "and a diamond one")
+  eq(DP.ui.worldButtons.triangle.label:GetText(), "Ravus end", "triangle = Ravus end")
   local ib = DP.ui.iconButtons.triangle
   eq(ib:IsShown(), true, "triangle icon button")
-  eq(DP.ui.worldButtons.triangle:IsShown(), false, "no world buttons on Ravus")
-  S.click(ib)
+  eq(ib.label:GetText(), "Baiter 1", "Baiter 1")
+  eq(strip._h, 30 + 4 * 26 + 6, "strip sized for four rows")
+  S.units.target = nil
+  local okClick, clickErr = pcall(function() S.click(ib) end)
+  check(okClick, "clicking a Baiter button never calls a protected function: " .. tostring(clickErr))
   eq(#S.raidTargets, 0, "no target: nothing marked")
   check(S.printedText():find("target the player first") ~= nil, "asks for a target")
   S.units.target = { name = "Baity Mcbait" }
@@ -349,6 +380,8 @@ do
   eq(S.raidTargets[1][2], 4, "triangle raid icon 4")
   S.click(DP.ui.iconButtons.diamond)
   eq(S.raidTargets[2][2], 3, "diamond raid icon 3")
+  S.click(DP.ui.iconButtons.diamond, "RightButton")
+  eq(S.raidTargets[3][2], 0, "right click clears the icon")
 
   -- combat: selecting another boss never touches the secure strip
   S.combat = true
@@ -384,7 +417,11 @@ do
   eq(DadPugsDB.autoShow, false, "/dadpugs auto toggles")
   SlashCmdList.DADPUGS("icons")
   eq(DadPugsDB.iconSource, "bundled", "/dadpugs icons toggles")
+  eq(SLASH_DADPUGS2, "/dp", "/dp is an alias")
+  local okHelp = pcall(SlashCmdList.DADPUGS, "help")
+  check(okHelp, "help runs")
   SlashCmdList.DADPUGS("help")
+  check(S.printedText():find("/dp or /dadpugs") ~= nil, "help mentions /dp")
   check(S.printedText():find("/dadpugs post") ~= nil, "help lists commands")
   S.combat = true
   SlashCmdList.DADPUGS("install")

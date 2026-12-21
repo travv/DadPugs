@@ -152,7 +152,8 @@ class RedLines(unittest.TestCase):
     BANNED = ["SendAddonMessage", "C_BattleNet", "C_Club", "InviteUnit", "SetPropagateKeyboardInput",
               "EnableKeyboard", "OnKeyDown", "RunMacro", "CastSpell", "UseAction", ":Click(",
               "InteractUnit", "SendMail", "C_Mail", "WHISPER", "C_Timer", "OnUpdate",
-              "PlaceRaidMarker", "ClearRaidMarker", "ChatEdit_SendText", "hooksecurefunc",
+              "PlaceRaidMarker", "ClearRaidMarker", "SetRaidTarget(", "RemoveRaidTargets",
+              "ChatEdit_SendText", "hooksecurefunc",
               "DeleteMacro", "PickupMacro"]
 
     def test_banned_names(self):
@@ -191,10 +192,34 @@ class RedLines(unittest.TestCase):
         post = function_bodies(code_of(ADDON / "chat.lua"))["M.post"]
         self.assertIn("send(chatType, l[2])", post)
 
-    def test_ready_pull_icons_only_from_clicks(self):
+    def test_ready_pull_only_from_clicks(self):
         self._calls_only_from_clicks(r"C_PartyInfo\.DoReadyCheck\s*\(")
         self._calls_only_from_clicks(r"C_PartyInfo\.DoCountdown\s*\(")
-        self._calls_only_from_clicks(r"\bSetRaidTarget\s*\(")
+
+    # Restricted/protected functions we call directly, and what we know about each from the
+    # real client. Anything else in RestrictedAPI.tsv must go through a secure action.
+    DIRECT_OK = {
+        "C_PartyInfo.DoReadyCheck": "works from a button click (in game, 2026-12-21)",
+        "C_PartyInfo.DoCountdown": "works from a button click (in game, 2026-12-21)",
+        "C_ChatInfo.SendChatMessage": "from a click; raid posting NOT yet confirmed in game",
+    }
+
+    def test_restricted_api_only_where_known_to_work(self):
+        restricted = {}
+        for line in (CACHE / "RestrictedAPI.tsv").read_text().splitlines():
+            if line and not line.startswith("#"):
+                name, flags, _ = line.split("\t")
+                restricted[name] = flags
+        self.assertIn("SetRaidTarget", restricted, "SetRaidTarget is protected (ADDON_ACTION_FORBIDDEN in game)")
+        self.assertIn("PlaceRaidMarker", restricted)
+        used = set()
+        for f in our_lua():
+            code = code_of(f)
+            for name in restricted:
+                if re.search(r"(?<![\w.:])" + re.escape(name) + r"\s*\(", code):
+                    used.add(name)
+        self.assertEqual(sorted(used - set(self.DIRECT_OK)), [],
+                         "restricted functions called directly; use a secure action instead")
 
     def test_events_never_post_or_mark(self):
         bodies = {}
@@ -209,10 +234,14 @@ class RedLines(unittest.TestCase):
         ui = (ADDON / "ui.lua").read_text()
         self.assertIn('"SecureActionButtonTemplate"', ui)
         self.assertIn('SetAttribute("type", "worldmarker")', ui)
+        self.assertIn('SetAttribute("type", "raidtarget")', ui)
         self.assertIn('RegisterStateDriver(strip, "visibility", "[combat] hide; show")', ui)
         # secure buttons hang off the strip (parented to UIParent), never the main window
-        self.assertRegex(ui, r'CreateFrame\("Button", "DadPugsWorldMarker" \.\. wm, strip, "SecureActionButtonTemplate"\)')
+        for m in re.finditer(r'CreateFrame\("Button", [^,]+, (\w+), "SecureActionButtonTemplate"\)', ui):
+            self.assertEqual(m.group(1), "strip", m.group(0))
         self.assertIn('strip = CreateFrame("Frame", "DadPugsMarkerStrip", UIParent)', ui)
+        # never replace a secure button's OnClick
+        self.assertNotRegex(ui, r'SecureActionButtonTemplate"\)[^\n]*\n(?:[^\n]*\n){0,30}?\s*b:SetScript\("OnClick"')
 
     def test_no_emdash(self):
         paths = our_lua() + [ADDON / "DadPugs.toc", REPO / "README.md", REPO / "CLAUDE.md", REPO / "STATUS.md"]

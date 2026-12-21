@@ -2,7 +2,7 @@
 ## Title: DadPugs
 ## Notes: Lead pug raids: one-click boss instructions in raid chat, editable boss macros, markers, ready check and pull timer.
 ## Author: travv
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: DadPugsDB
 
 data.lua
