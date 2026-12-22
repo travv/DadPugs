@@ -12,7 +12,7 @@ Raids so far: **The Barrow Deeps** (8 bosses; Umbrinoth isn't included).
 - **Marker setup.** Bosses with assigned spots get a SETUP strip under the window, one row per marker with a short note on where it goes:
   - Del'lynar Songwood: circle on the boss's spawn, square toward the door, triangle and diamond 8 yards to either side for the two soak groups, plus the matching raid icons for each group's tank.
   - Ravus and Darlissa: world triangle and diamond at each boss's end of the room, plus the same two raid icons for the charm baiters (any DPS, never a tank or healer).
-  - Sonya Darkhallow: world triangle, diamond and circle for the 75%, 50% and 25% intermission stacks.
+  - Sonya Darkhallow: world triangle, diamond and circle, the tank spot for each phase and where the raid stacks for that phase's Darkness (75%, 50%, 25%).
   World markers: click, then click the ground; right-click removes one, and Clear markers removes them all. Raid icons: target the player, then click; right-click removes it. The strip hides in combat.
 - **Pull tools.** Ready check and a 10 second pull timer.
 - **Window size.** The `-` and `+` buttons in the header (or `/dp scale 0.8`) size the window from 60% to 160%, on top of the game's UI scale. The setup strip follows.

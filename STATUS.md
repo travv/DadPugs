@@ -1,6 +1,18 @@
 # Status
 
-## Now: v1.0.0 (2026-12-21), full release
+## Now: v1.0.1 (2026-12-22)
+
+Sonya Darkhallow strat rewrite, at Travis's call:
+- Everyone stacks in melee range behind the boss except 2 ranged DPS baiting Fan of Knives, 12 yards apart.
+- She's tanked at triangle, then diamond, then circle (one marker per phase). Each Darkness (75/50/25%), all 10 stack on that phase's marker; when she teleports to the raid, run counter-clockwise from her nova and regroup, 3 times per Darkness.
+- Markers are now labeled Phase 1/2/3, with notes saying they're tank spots and Darkness stack spots (were outer-edge intermission stacks).
+- New text is exactly 255 bytes. The shaman Grounding Totem note (right after Forceful Kick, to eat Shadow Strike) didn't fit, so it's in the leader notes.
+- Anyone who edited Sonya's text in game keeps their edit: click Reset to default to pick up the new text.
+- The player-facing Discord quick reference lives in the vault (raidwarnings/barrow-deeps/quickref/), not this repo.
+
+Still not confirmed in a real raid: the v1.0.0 list below.
+
+## v1.0.0 (2026-12-21), full release
 
 From Travis's v0.3.0 run, where every button worked:
 - Del'lynar's triangle and diamond world markers now go 8 yards to either side of the boss (was 20).

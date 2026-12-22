@@ -120,20 +120,20 @@ M.RAIDS = {
         key = "sonya", name = "Sonya Darkhallow", icon = "sonya",
         unitNames = { "Sonya Darkhallow" },
         markers = {
-          { kind = "world", mark = "triangle", label = "75% stack",
-            where = "Outer edge of the room, on clean floor: the first intermission stack spot." },
-          { kind = "world", mark = "diamond", label = "50% stack",
-            where = "Outer edge, about a third of the way around counter-clockwise from triangle." },
-          { kind = "world", mark = "circle", label = "25% stack",
-            where = "Outer edge, another third counter-clockwise, away from the old pools." },
+          { kind = "world", mark = "triangle", label = "Phase 1",
+            where = "Tank spot from the pull to 75%, and where all 10 stack for the 75% Darkness." },
+          { kind = "world", mark = "diamond", label = "Phase 2",
+            where = "Tank spot from 75% to 50%, and where all 10 stack for the 50% Darkness. Fresh floor, away from old pools." },
+          { kind = "world", mark = "circle", label = "Phase 3",
+            where = "Tank spot from 50% to 25%, and where all 10 stack for the 25% Darkness. Fresh floor, away from old pools." },
         },
         text = [[
 /rw {skull} SONYA DARKHALLOW - READ RAID CHAT {skull}
 /ra {square} TANK SWAP: after Shadow Strike
-/ra Ranged SPREAD 12yd. Beam on you: kite away from raid.
-/ra 75/50/25%: stack {triangle}>{diamond}>{circle}, dodge traps, go CCW
-/ra 25%: ALL on Avatar add.]],
-        notes = "Put the three markers on the room's outer edge: the stack spots for the 75%, 50% and 25% intermissions. Players move counter-clockwise away from each Shadow Barrage. Pools last all fight, so each phase needs fresh floor.",
+/ra Stack BEHIND. 2 ranged baiters 12yd apart
+/ra Tank {triangle}>{diamond}>{circle}. Darkness: stack on it
+/ra Nova: run CCW, regroup x3. 25%: ALL on Avatar]],
+        notes = "Everyone stacks in melee range behind the boss except two ranged DPS, who bait Fan of Knives and stay 12 yards from each other. Tank her at triangle, then diamond, then circle, one marker per phase. In each Darkness (75%, 50%, 25%) all 10 stack on that phase's marker. She teleports to the raid: run counter-clockwise away from her nova, stop and regroup, 3 times per Darkness. Shamans in the tank group drop Grounding Totem right after Forceful Kick to eat the Shadow Strike. Pools last all fight, so each phase needs fresh floor.",
       },
     },
   },

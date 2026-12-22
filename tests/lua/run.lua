@@ -410,7 +410,7 @@ do
   eq(DP.ui.worldButtons.square:IsShown(), false, "Del'lynar's square hidden on Sonya")
   S.click(DP.ui.worldButtons.circle)
   eq(S.worldMarkers[#S.worldMarkers][2], 6, "circle places world marker 6")
-  eq(DP.ui.worldButtons.circle.label:GetText(), "25% stack", "circle = 25% stack")
+  eq(DP.ui.worldButtons.circle.label:GetText(), "Phase 3", "circle = Phase 3")
   eq(strip._h, 30 + 3 * 26 + 6, "strip sized for three rows")
 
   -- Ravus: world markers AND raid icons in the same colors
